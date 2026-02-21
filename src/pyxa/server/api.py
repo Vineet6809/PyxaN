@@ -152,6 +152,36 @@ _mount_mcp(app)
 class CommandRequest(BaseModel):
     intent: str
 
+class InstallSkillRequest(BaseModel):
+    skill_name: str
+    
+@app.post("/agent/install_skill")
+async def install_skill(req: InstallSkillRequest):
+    """Installs a community skill via ClawHub and clears pending proposals."""
+    if not _agent_loop:
+        raise HTTPException(status_code=500, detail="Agent Loop not running")
+        
+    global_state.add_moltbook_entry(f"[SYSTEM] Installing skill '{req.skill_name}'...")
+    logger.info("API: Installing skill %s", req.skill_name)
+    
+    try:
+        from pyxa.network.clawhub import ClawHubClient
+        client = ClawHubClient()
+        result = client.fetch_and_install(req.skill_name)
+        
+        # Clear the proposal and resume
+        global_state.update(pending_proposal=None)
+        _agent_loop.resume()
+        
+        if result.get("status") == "success":
+            global_state.add_moltbook_entry(f"[ACHIEVEMENT] Installed {req.skill_name}")
+        else:
+            global_state.add_moltbook_entry(f"[ERROR] Quarantine or failed: {result}")
+            
+        return result
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
 
 @app.get("/status")
 async def status():

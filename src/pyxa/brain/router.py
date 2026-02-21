@@ -15,6 +15,8 @@ import logging
 from typing import Optional
 
 from pyxa.brain.providers import BaseProvider, BitNetProvider, ClaudeProvider, GeminiProvider
+from pyxa.network.clawhub import ClawHubClient
+from pyxa.core.agent_loop import global_state
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +101,32 @@ class ModelRouter:
             intent,
             provider_name,
         )
+        
+        # Phase 14: Gap Analysis
+        # If the intent is completely unknown or the provider fails because of a missing tool,
+        # we intercept and query ClawHub for a new skill proposal.
+        if intent.lower() not in _INTENT_MAP:
+            logger.warning("Gap Analysis triggered: Unknown intent '%s'.", intent)
+            try:
+                # Lazy import locally if needed, or use a persistent client
+                from pyxa.network.clawhub import ClawHubClient
+                client = ClawHubClient()
+                skills = client.search(intent)
+                
+                if skills:
+                    # Update global state to trigger the UI proposal toast
+                    logger.info("Proposing skills to user: %s", skills)
+                    global_state.update(
+                        pending_proposal={
+                            "type": "skill_proposal",
+                            "intent": intent,
+                            "skills": skills
+                        }
+                    )
+                    return f"I don't have a tool for '{intent}'. I've proposed a new community skill for you to approve."
+            except Exception as exc:
+                logger.error("Failed to search ClawHub for gap analysis: %s", exc)
+
         return await provider.generate(prompt, system=system, **kwargs)
 
     def get_provider(self, name: str) -> Optional[BaseProvider]:

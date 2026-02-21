@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import ApprovalModal from './components/ApprovalModal';
 import SkillStore from './components/SkillStore';
+import SkillProposalToast from './components/SkillProposalToast';
 
 function App() {
   const [state, setState] = useState({
@@ -45,6 +46,23 @@ function App() {
     }
   };
 
+  const handleInstallSkill = async (skill_name) => {
+    try {
+      await fetch(`http://127.0.0.1:8000/agent/install_skill`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skill_name })
+      });
+    } catch (err) {
+      console.error("Install error:", err);
+    }
+  };
+
+  const handleDismissProposal = () => {
+    // Optimistically clear it locally
+    setState(s => ({ ...s, pending_proposal: null }));
+  };
+
   const handleCommandSubmit = (e) => {
     e.preventDefault();
     if (!commandText.trim()) return;
@@ -61,6 +79,15 @@ function App() {
           thought={state.current_thought}
           onApprove={() => sendAction('/agent/approve')}
           onDeny={() => sendAction('/agent/deny')}
+        />
+      )}
+
+      {/* Skill Proposal Toast */}
+      {state.pending_proposal && (
+        <SkillProposalToast
+          proposal={state.pending_proposal}
+          onInstall={handleInstallSkill}
+          onDismiss={handleDismissProposal}
         />
       )}
 

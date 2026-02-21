@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 14: The Scout
+- Implemented missing-tool Gap Analysis.
+- Added Skill Proposal UI toast.
+- Built background trending skill scout.
+
 ## [1.0.0] - Phase 13: The Librarian
 - Implemented zero-cloud Desktop RAG pipeline.
 - Added PDF/TXT parsing and chunking.

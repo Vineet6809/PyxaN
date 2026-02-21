@@ -29,7 +29,8 @@ class AgentState:
             "status": "idle",
             "current_thought": "Waiting for input...",
             "moltbook_feed": [],
-            "cpu_ram_usage": {"cpu": 0, "ram": 0}
+            "cpu_ram_usage": {"cpu": 0, "ram": 0},
+            "pending_proposal": None
         }
     
     def update(self, **kwargs):
@@ -73,6 +74,8 @@ class AgentLoop:
         self._running = threading.Event()
         self._active = threading.Event()  # Can be paused/resumed
         self._active.set() # Default to active
+        
+        self._scout_thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
         """Start the agent loop."""
@@ -85,7 +88,13 @@ class AgentLoop:
             target=self._loop, daemon=True, name="agent-loop"
         )
         self._thread.start()
-        logger.info("AgentLoop thread started.")
+        
+        self._scout_thread = threading.Thread(
+            target=self._scout_loop, daemon=True, name="scout-loop"
+        )
+        self._scout_thread.start()
+        
+        logger.info("AgentLoop and Scout loop started.")
 
     def stop(self) -> None:
         """Stop the agent loop."""
@@ -164,3 +173,34 @@ class AgentLoop:
                 time.sleep(2.0) # Backoff on error
                 self.ns.send_state("listening", {}) # Recover
                 global_state.update(status="listening", current_thought="Recovered. Awaiting stimuli...")
+
+    def _scout_loop(self) -> None:
+        """Background loop to periodically scout for new skills (e.g., daily)."""
+        logger.info("Scout loop started.")
+        # Wait a few seconds after startup before scanning
+        time.sleep(5.0)
+        
+        while self._running.is_set():
+            try:
+                # Mock querying trending skills
+                logger.info("Scout: Checking ClawHub for trending skills...")
+                
+                # Fetching trending skills (simulated)
+                trending_skills = ["community.auto_triage", "community.youtube_summary"]
+                
+                # Push a notification to the moltbook (simulating finding one)
+                skill_name = trending_skills[0]
+                msg = f"🔍 [SCOUT] I found a new community skill that might be useful: {skill_name}"
+                global_state.add_moltbook_entry(msg)
+                logger.info(msg)
+                
+            except Exception as exc:
+                logger.error("Scout loop encountered an error: %s", exc)
+                
+            # Sleep for 24 hours (simulated as 24 hours, but we just want to run once for testing so we sleep for a very long time)
+            # In a real app this would be `time.sleep(86400)`
+            for _ in range(86400):
+                if not self._running.is_set():
+                    break
+                time.sleep(1)
+

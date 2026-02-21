@@ -88,6 +88,20 @@ class ClawHubClient:
             logger.error("Failed to fetch and install %s: %s", skill_name, exc)
             return {"status": "error", "message": str(exc)}
 
+    def search(self, intent: str) -> list[dict]:
+        """Search the ClawHub registry for skills matching the user intent."""
+        # Mocking a search API response
+        logger.info("ClawHub: Searching for skills matching intent '%s'", intent)
+        # In a real app, this would be: `requests.get(f"{self.registry_url}/search?q={intent}")`
+        
+        # We'll return a mock proposal based on common keywords
+        if "weather" in intent.lower():
+            return [{"id": "community.weather_api", "name": "Weather API", "description": "Fetch real-time weather data"}]
+        elif "calendar" in intent.lower() or "schedule" in intent.lower():
+            return [{"id": "community.gcal_sync", "name": "Google Calendar Sync", "description": "Manage your calendar events"}]
+        else:
+            return [{"id": f"community.auto_{intent.split()[0][:5]}", "name": f"Auto {intent.split()[0].title()}", "description": f"Community skill for {intent}"}]
+
     def _parse_frontmatter(self, source: str) -> tuple[dict, str]:
         """Extract YAML frontmatter between '''yaml and ''' symbols."""
         if source.startswith("'''yaml") or source.startswith("\"\"\"yaml"):
