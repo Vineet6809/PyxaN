@@ -20,25 +20,33 @@ import sys
 import time
 
 # -------------------------------------------------------------------
+# Resolve project root relative to THIS script's location,
+# so the orchestrator works regardless of the caller's CWD.
+# -------------------------------------------------------------------
+
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+# -------------------------------------------------------------------
 # Process definitions
 # -------------------------------------------------------------------
 
 PROCESSES: list[dict] = [
     {
         "name": "FastAPI Server",
-        "cmd": [sys.executable, "-m", "uvicorn", "src.pyxa.server.api:app",
+        "cmd": [sys.executable, "-m", "uv", "run",
+                "uvicorn", "src.pyxa.server.api:app",
                 "--host", "127.0.0.1", "--port", "8000", "--reload"],
-        "cwd": ".",
+        "cwd": PROJECT_ROOT,
     },
     {
         "name": "Tauri Dashboard",
         "cmd": ["npm", "run", "tauri", "dev"],
-        "cwd": os.path.join("ui", "dashboard"),
+        "cwd": os.path.join(PROJECT_ROOT, "ui", "dashboard"),
     },
     {
         "name": "Godot Avatar",
-        "cmd": ["godot", "--path", "./godot"],
-        "cwd": ".",
+        "cmd": ["godot", "--path", os.path.join(PROJECT_ROOT, "godot")],
+        "cwd": PROJECT_ROOT,
     },
 ]
 
