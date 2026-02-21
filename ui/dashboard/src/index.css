@@ -53,6 +53,10 @@
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
   --shadow-glow: 0 0 20px rgba(255, 191, 71, 0.06);
   --shadow-modal: 0 8px 60px rgba(0, 0, 0, 0.7), 0 0 1px rgba(255, 191, 71, 0.2);
+
+  /* Spacing */
+  --gap: 12px;
+  --pad: 16px;
 }
 
 @layer base {
@@ -65,9 +69,8 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Custom scrollbar */
   ::-webkit-scrollbar {
-    width: 5px;
+    width: 4px;
   }
 
   ::-webkit-scrollbar-track {
@@ -138,16 +141,6 @@
   }
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-
-  100% {
-    background-position: 200% 0;
-  }
-}
-
 @keyframes grain {
 
   0%,
@@ -159,26 +152,14 @@
     transform: translate(-2%, -2%);
   }
 
-  30% {
-    transform: translate(1%, -3%);
-  }
-
   50% {
     transform: translate(-1%, 2%);
-  }
-
-  70% {
-    transform: translate(3%, 1%);
   }
 
   90% {
     transform: translate(-3%, 3%);
   }
 }
-
-/* ============================================================
-   Utility Classes
-   ============================================================ */
 
 .animate-fade-in {
   animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -197,7 +178,6 @@
   animation: neural-breathe 3s ease-in-out infinite;
 }
 
-/* Staggered delays */
 .delay-1 {
   animation-delay: 0.05s;
 }
@@ -210,15 +190,7 @@
   animation-delay: 0.15s;
 }
 
-.delay-4 {
-  animation-delay: 0.2s;
-}
-
-.delay-5 {
-  animation-delay: 0.25s;
-}
-
-/* Noise texture overlay */
+/* Noise overlay */
 .noise-overlay::before {
   content: '';
   position: fixed;
@@ -232,20 +204,23 @@
   animation: grain 8s steps(10) infinite;
 }
 
-/* Glass morphism card */
+/* ============================================================
+   Shared Component Styles
+   ============================================================ */
+
 .glass-card {
   background: linear-gradient(145deg, rgba(37, 32, 25, 0.9), rgba(26, 23, 20, 0.95));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(12px);
+  transition: border-color 0.2s;
 }
 
 .glass-card:hover {
   border-color: var(--border-default);
 }
 
-/* Accent bar */
 .accent-bar {
   position: relative;
 }
@@ -261,7 +236,6 @@
   opacity: 0.3;
 }
 
-/* Display heading style */
 .heading-display {
   font-family: var(--font-display);
   font-weight: 300;
@@ -269,40 +243,22 @@
   color: var(--text-accent);
 }
 
-/* Code/terminal font */
-.font-terminal {
-  font-family: var(--font-code);
-  font-weight: 400;
-  font-size: 0.8125rem;
-  line-height: 1.7;
+.card-title {
+  font-size: 1.1rem;
 }
 
-/* Status indicator dot */
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--amber);
-  display: inline-block;
+.hover-lift {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s;
 }
 
-.status-dot.active {
-  animation: pulse-ring 2s infinite;
+.hover-lift:hover {
+  transform: translateY(-1px);
 }
 
-.status-dot.error {
-  background: var(--rose);
-}
-
-.status-dot.offline {
-  background: var(--text-muted);
-}
-
-/* Progress bar */
 .progress-track {
   background: rgba(255, 255, 255, 0.04);
   border-radius: 999px;
-  height: 6px;
+  height: 5px;
   overflow: hidden;
 }
 
@@ -324,24 +280,386 @@
   border-radius: 999px;
 }
 
-/* Hover lift */
-.hover-lift {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s;
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  display: inline-block;
+  flex-shrink: 0;
 }
 
-.hover-lift:hover {
-  transform: translateY(-1px);
+.status-dot.active {
+  animation: pulse-ring 2s infinite;
 }
 
-/* Command input */
+.status-dot.error {
+  background: var(--rose);
+}
+
+.status-dot.offline {
+  background: var(--text-muted);
+}
+
+/* ============================================================
+   App Shell
+   ============================================================ */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-void);
+  padding: var(--gap);
+  gap: var(--gap);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* ============================================================
+   Top Bar
+   ============================================================ */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-elevated));
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--amber), #e8a020);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bg-void);
+  font-family: var(--font-display);
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 300;
+  color: var(--text-accent);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.brand-sub {
+  font-family: var(--font-code);
+  font-size: 0.55rem;
+  color: var(--text-muted);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-top: 1px;
+}
+
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-label {
+  font-family: var(--font-code);
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-clock {
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 60px;
+  text-align: right;
+}
+
+/* Buttons */
+.btn {
+  font-family: var(--font-code);
+  font-size: 0.65rem;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+}
+
+.btn-start {
+  border: 1px solid var(--emerald);
+  color: var(--emerald);
+  background: var(--emerald-dim);
+}
+
+.btn-start:hover {
+  background: rgba(74, 222, 128, 0.25);
+}
+
+.btn-stop {
+  border: 1px solid var(--rose);
+  color: var(--rose);
+  background: var(--rose-dim);
+}
+
+.btn-stop:hover {
+  background: rgba(251, 113, 133, 0.25);
+}
+
+.btn-execute {
+  font-family: var(--font-code);
+  font-size: 0.65rem;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  color: var(--text-accent-dim);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.btn-execute:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* ============================================================
+   Main Grid — Responsive
+   ============================================================ */
+
+.main-grid {
+  flex: 1;
+  display: flex;
+  gap: var(--gap);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.col-left {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.col-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.col-right {
+  width: 230px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+/* ============================================================
+   System Metrics Card
+   ============================================================ */
+
+.card-metrics {
+  padding: var(--pad);
+  flex-shrink: 0;
+}
+
+.metric-row {
+  margin-bottom: 12px;
+}
+
+.metric-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  font-family: var(--font-code);
+  font-size: 0.65rem;
+}
+
+.metric-label {
+  color: var(--text-secondary);
+}
+
+.metric-value {
+  font-weight: 500;
+}
+
+.neural-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.neural-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  flex-shrink: 0;
+}
+
+.neural-label {
+  font-family: var(--font-code);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ============================================================
+   Event Chronicle
+   ============================================================ */
+
+.card-chronicle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+  min-height: 0;
+}
+
+.chronicle-title {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chronicle-feed {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.chronicle-entry {
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-code);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.chronicle-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.85rem;
+}
+
+/* ============================================================
+   Active Cognition
+   ============================================================ */
+
+.cognition-header {
+  padding: 12px var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.cognition-stream {
+  font-family: var(--font-code);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.cognition-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--pad);
+  background: var(--bg-void);
+  margin: 0 1px;
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cognition-prompt {
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.cognition-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.input-chevron {
+  color: var(--text-accent-dim);
+  font-family: var(--font-code);
+  font-size: 0.8rem;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.cmd-field {
+  flex: 1;
+  border: none !important;
+  background: transparent !important;
+  padding: 4px 0 !important;
+  min-width: 0;
+}
+
 .cmd-input {
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   color: var(--text-primary);
   font-family: var(--font-code);
-  font-size: 0.8125rem;
-  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  padding: 0.6rem 0.8rem;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -353,4 +671,95 @@
 
 .cmd-input::placeholder {
   color: var(--text-muted);
+}
+
+/* ============================================================
+   RESPONSIVE BREAKPOINTS
+   ============================================================ */
+
+/* Compact — hide right column, shrink left */
+@media (max-width: 860px) {
+  .col-right {
+    display: none;
+  }
+
+  .col-left {
+    width: 220px;
+  }
+
+  .topbar-clock {
+    display: none;
+  }
+}
+
+/* Very compact — stack vertically */
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 8px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .main-grid {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .col-left {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .card-metrics {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .card-chronicle {
+    flex: 1;
+    min-width: 180px;
+    max-height: 200px;
+  }
+
+  .col-center {
+    min-height: 300px;
+  }
+
+  .col-right {
+    display: block;
+    width: 100%;
+    max-height: 250px;
+  }
+
+  .topbar {
+    padding: 6px 10px;
+  }
+
+  .topbar-status {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  .brand-name {
+    font-size: 1rem;
+  }
+}
+
+/* Wide — give left column more room */
+@media (min-width: 1400px) {
+  .col-left {
+    width: 320px;
+  }
+
+  .col-right {
+    width: 280px;
+  }
+
+  .card-title {
+    font-size: 1.2rem;
+  }
 }

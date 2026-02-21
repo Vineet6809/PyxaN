@@ -84,17 +84,7 @@ function App() {
   const formatTime = (d) => d.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   return (
-    <div className="noise-overlay" style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100vh',
-      width: '100vw',
-      background: 'var(--bg-void)',
-      padding: '16px',
-      gap: '12px',
-      boxSizing: 'border-box',
-      overflow: 'hidden',
-    }}>
+    <div className="app-shell noise-overlay">
 
       {/* Approval Modal Overlay */}
       {state.status === "awaiting_approval" && (
@@ -114,140 +104,46 @@ function App() {
         />
       )}
 
-      {/* ═══════════════════════════════════════════
-          TOP BAR — Identity + Status + Clock
-          ═══════════════════════════════════════════ */}
-      <header className="animate-fade-in" style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '12px 20px',
-        background: 'linear-gradient(135deg, var(--bg-surface), var(--bg-elevated))',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px solid var(--border-subtle)',
-      }}>
+      {/* ═══════════════ TOP BAR ═══════════════ */}
+      <header className="topbar animate-fade-in">
         {/* Left: Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '36px', height: '36px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--amber), #e8a020)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '16px', fontWeight: 700, color: 'var(--bg-void)',
-            fontFamily: 'var(--font-display)',
-          }}>P</div>
+        <div className="topbar-brand">
+          <div className="brand-logo">P</div>
           <div>
-            <div style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.35rem',
-              fontWeight: 300,
-              color: 'var(--text-accent)',
-              letterSpacing: '0.04em',
-              lineHeight: 1,
-            }}>PyXA</div>
-            <div style={{
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.65rem',
-              color: 'var(--text-muted)',
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-              marginTop: '2px',
-            }}>Nerve Center v1.0</div>
+            <div className="brand-name">PyXA</div>
+            <div className="brand-sub">Nerve Center v1.0</div>
           </div>
         </div>
 
         {/* Center: Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="topbar-status">
           <span className={`status-dot ${statusColor}`} />
-          <span style={{
-            fontFamily: 'var(--font-code)',
-            fontSize: '0.75rem',
-            color: 'var(--text-secondary)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-          }}>{state.status}</span>
+          <span className="status-label">{state.status}</span>
         </div>
 
         {/* Right: Controls + Clock */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            onClick={() => sendAction('/agent/start')}
-            style={{
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.7rem',
-              padding: '5px 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--emerald)',
-              color: 'var(--emerald)',
-              background: 'var(--emerald-dim)',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              letterSpacing: '0.05em',
-            }}
-            onMouseEnter={e => e.target.style.background = 'rgba(74, 222, 128, 0.25)'}
-            onMouseLeave={e => e.target.style.background = 'var(--emerald-dim)'}
-          >START</button>
-          <button
-            onClick={() => sendAction('/agent/stop')}
-            style={{
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.7rem',
-              padding: '5px 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--rose)',
-              color: 'var(--rose)',
-              background: 'var(--rose-dim)',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              letterSpacing: '0.05em',
-            }}
-            onMouseEnter={e => e.target.style.background = 'rgba(251, 113, 133, 0.25)'}
-            onMouseLeave={e => e.target.style.background = 'var(--rose-dim)'}
-          >STOP</button>
-          <div style={{
-            fontFamily: 'var(--font-code)',
-            fontSize: '0.8rem',
-            color: 'var(--text-muted)',
-            marginLeft: '8px',
-            minWidth: '68px',
-            textAlign: 'right',
-          }}>{formatTime(time)}</div>
+        <div className="topbar-controls">
+          <button onClick={() => sendAction('/agent/start')} className="btn btn-start">START</button>
+          <button onClick={() => sendAction('/agent/stop')} className="btn btn-stop">STOP</button>
+          <div className="topbar-clock">{formatTime(time)}</div>
         </div>
       </header>
 
-      {/* ═══════════════════════════════════════════
-          MAIN BODY — Three-Column Layout
-          ═══════════════════════════════════════════ */}
-      <div style={{
-        flex: 1,
-        display: 'flex',
-        gap: '12px',
-        minHeight: 0,
-      }}>
+      {/* ═══════════════ MAIN BODY ═══════════════ */}
+      <div className="main-grid">
 
-        {/* ───── LEFT COLUMN: Metrics + Moltbook ───── */}
-        <div className="animate-fade-in delay-1" style={{
-          width: '320px',
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}>
+        {/* ───── LEFT: Metrics + Moltbook ───── */}
+        <div className="col-left animate-fade-in delay-1">
 
           {/* System Metrics Card */}
-          <div className="glass-card" style={{ padding: '20px', flexShrink: 0 }}>
-            <div className="heading-display" style={{ fontSize: '1.2rem', marginBottom: '18px' }}>
-              System Vitals
-            </div>
+          <div className="glass-card card-metrics">
+            <div className="heading-display card-title">System Vitals</div>
 
             {/* CPU */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{
-                display: 'flex', justifyContent: 'space-between', marginBottom: '6px',
-                fontFamily: 'var(--font-code)', fontSize: '0.7rem',
-              }}>
-                <span style={{ color: 'var(--text-secondary)' }}>CPU</span>
-                <span style={{ color: 'var(--emerald)' }}>{state.cpu_ram_usage.cpu}%</span>
+            <div className="metric-row">
+              <div className="metric-header">
+                <span className="metric-label">CPU</span>
+                <span className="metric-value" style={{ color: 'var(--emerald)' }}>{state.cpu_ram_usage.cpu}%</span>
               </div>
               <div className="progress-track">
                 <div className="progress-fill" style={{
@@ -258,13 +154,10 @@ function App() {
             </div>
 
             {/* RAM */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{
-                display: 'flex', justifyContent: 'space-between', marginBottom: '6px',
-                fontFamily: 'var(--font-code)', fontSize: '0.7rem',
-              }}>
-                <span style={{ color: 'var(--text-secondary)' }}>RAM</span>
-                <span style={{ color: 'var(--amber)' }}>{state.cpu_ram_usage.ram}%</span>
+            <div className="metric-row">
+              <div className="metric-header">
+                <span className="metric-label">RAM</span>
+                <span className="metric-value" style={{ color: 'var(--amber)' }}>{state.cpu_ram_usage.ram}%</span>
               </div>
               <div className="progress-track">
                 <div className="progress-fill" style={{
@@ -275,179 +168,65 @@ function App() {
             </div>
 
             {/* Neural Activity */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              paddingTop: '10px',
-              borderTop: '1px solid var(--border-subtle)',
-            }}>
-              <div className="animate-breathe" style={{
-                width: '6px', height: '6px',
-                borderRadius: '50%',
-                background: 'var(--amber)',
-              }} />
-              <span style={{
-                fontFamily: 'var(--font-code)',
-                fontSize: '0.65rem',
-                color: 'var(--text-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-              }}>Neural Activity: Active</span>
+            <div className="neural-activity">
+              <div className="animate-breathe neural-dot" />
+              <span className="neural-label">Neural Activity: Active</span>
             </div>
           </div>
 
-          {/* Local Moltbook Feed */}
-          <div className="glass-card" style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            padding: '20px',
-            minHeight: 0,
-          }}>
-            <div className="heading-display" style={{
-              fontSize: '1.2rem',
-              marginBottom: '14px',
-              paddingBottom: '12px',
-              borderBottom: '1px solid var(--border-subtle)',
-            }}>
-              Event Chronicle
-            </div>
-            <div style={{
-              flex: 1,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-            }}>
+          {/* Event Chronicle */}
+          <div className="glass-card card-chronicle">
+            <div className="heading-display card-title chronicle-title">Event Chronicle</div>
+            <div className="chronicle-feed">
               {state.moltbook_feed.map((entry, idx) => (
-                <div key={idx} className="hover-lift" style={{
-                  padding: '10px 12px',
-                  background: 'var(--bg-input)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                  fontFamily: 'var(--font-code)',
-                  fontSize: '0.72rem',
+                <div key={idx} className="hover-lift chronicle-entry" style={{
                   color: entry.includes('[ERROR]') ? 'var(--rose)' :
                     entry.includes('[ACHIEVEMENT]') ? 'var(--emerald)' :
                       entry.includes('[SCOUT]') ? 'var(--cyan)' :
                         'var(--text-secondary)',
-                  lineHeight: '1.5',
                 }}>
                   {entry}
                 </div>
               ))}
               {state.moltbook_feed.length === 0 && (
-                <div style={{
-                  padding: '20px',
-                  textAlign: 'center',
-                  color: 'var(--text-muted)',
-                  fontFamily: 'var(--font-display)',
-                  fontStyle: 'italic',
-                  fontSize: '0.9rem',
-                }}>No events recorded yet.</div>
+                <div className="chronicle-empty">No events recorded yet.</div>
               )}
             </div>
           </div>
         </div>
 
-        {/* ───── CENTER COLUMN: Active Thoughts ───── */}
-        <div className="glass-card animate-fade-in delay-2" style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          minWidth: 0,
-          padding: 0,
-          overflow: 'hidden',
-        }}>
-          {/* Header with accent bar */}
-          <div className="accent-bar" style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div className="heading-display" style={{ fontSize: '1.2rem' }}>
-              Active Cognition
-            </div>
-            <div style={{
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.65rem',
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
-            }}>
-              stream://neural.out
-            </div>
+        {/* ───── CENTER: Active Thoughts ───── */}
+        <div className="glass-card col-center animate-fade-in delay-2">
+          {/* Header */}
+          <div className="cognition-header accent-bar">
+            <div className="heading-display card-title">Active Cognition</div>
+            <div className="cognition-stream">stream://neural.out</div>
           </div>
 
           {/* Terminal Body */}
-          <div style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '20px',
-            background: 'var(--bg-void)',
-            margin: '0 1px',
-            fontFamily: 'var(--font-code)',
-            fontSize: '0.8rem',
-            lineHeight: '1.8',
-            color: 'var(--text-secondary)',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-          }}>
-            <span style={{ color: 'var(--text-muted)', userSelect: 'none' }}>{'> '}</span>
+          <div className="cognition-body">
+            <span className="cognition-prompt">{'> '}</span>
             {state.current_thought}
           </div>
 
           {/* Command Input */}
-          <form onSubmit={handleCommandSubmit} style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '12px 16px',
-            borderTop: '1px solid var(--border-subtle)',
-            background: 'var(--bg-surface)',
-          }}>
-            <span style={{
-              color: 'var(--text-accent-dim)',
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.85rem',
-              userSelect: 'none',
-            }}>❯</span>
+          <form onSubmit={handleCommandSubmit} className="cognition-input">
+            <span className="input-chevron">❯</span>
             <input
               type="text"
               value={commandText}
               onChange={e => setCommandText(e.target.value)}
               placeholder="speak to the agent..."
-              className="cmd-input"
-              style={{ flex: 1, border: 'none', background: 'transparent', padding: '6px 0' }}
+              className="cmd-input cmd-field"
               autoComplete="off"
               spellCheck="false"
             />
-            <button type="submit" style={{
-              fontFamily: 'var(--font-code)',
-              fontSize: '0.7rem',
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-default)',
-              color: 'var(--text-accent-dim)',
-              background: 'transparent',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
-            }}
-              onMouseEnter={e => { e.target.style.borderColor = 'var(--amber)'; e.target.style.color = 'var(--amber)'; }}
-              onMouseLeave={e => { e.target.style.borderColor = 'var(--border-default)'; e.target.style.color = 'var(--text-accent-dim)'; }}
-            >
-              Execute
-            </button>
+            <button type="submit" className="btn btn-execute">Execute</button>
           </form>
         </div>
 
-        {/* ───── RIGHT COLUMN: Skill Store ───── */}
-        <div className="animate-fade-in delay-3" style={{
-          width: '280px',
-          flexShrink: 0,
-        }}>
+        {/* ───── RIGHT: Skill Store ───── */}
+        <div className="col-right animate-fade-in delay-3">
           <SkillStore state={state} />
         </div>
       </div>
