@@ -128,7 +128,6 @@ def main() -> None:
     # Keep the master alive, monitoring children.
     try:
         # Import watchdog late so we don't trip over missing sys.path in some contexts
-        import sys
         if PROJECT_ROOT not in sys.path:
             sys.path.insert(0, PROJECT_ROOT)
         
