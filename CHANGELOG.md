@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 12: The Avatar
+- Implemented Godot 4 Sidecar with Levitating Kinematics.
+- Established Sub-5ms TCP Nervous System.
+- Orchestrated Godot execution in run_all.py.
+
 ## [1.0.0] - Phase 11: The Network
 - Implemented ClawHub client with AST Quarantine.
 - Built Local-First Moltbook Logger.

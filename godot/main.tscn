@@ -1,41 +1,41 @@
-[gd_scene load_steps=4 format=3 uid="uid://pyxa_main"]
+[gd_scene load_steps=5 format=3 uid="uid://pyxa_main_scene"]
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_avatar"]
-radius = 0.3
-height = 1.0
+radius = 0.4
+height = 1.2
 
-[sub_resource type="StandardMaterial3D" id="Material_avatar"]
-albedo_color = Color(0.2, 0.6, 1.0, 0.9)
-transparency = 1
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_avatar"]
+albedo_color = Color(0.2, 0.8, 0.4, 1.0)
+metallic = 0.3
+roughness = 0.6
 emission_enabled = true
-emission = Color(0.1, 0.3, 0.8, 1.0)
-emission_energy_multiplier = 2.0
+emission = Color(0.1, 0.5, 0.3, 1.0)
+emission_energy_multiplier = 0.5
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
 background_color = Color(0, 0, 0, 0)
 ambient_light_source = 2
 ambient_light_color = Color(0.3, 0.3, 0.4, 1.0)
-ambient_light_energy = 0.8
+ambient_light_energy = 0.6
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_main"]
 
 [node name="Root" type="Node3D"]
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_main")
+script = ExtResource("res://scripts/TCPSubscriber.gd")
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 3)
-fov = 40.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 3.0)
+environment = SubResource("Environment_main")
+attributes = SubResource("CameraAttributesPractical_main")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 2, 3, 1)
+light_color = Color(0.95, 0.95, 1, 1)
 light_energy = 1.2
 shadow_enabled = true
 
 [node name="Avatar" type="MeshInstance3D" parent="."]
 mesh = SubResource("CapsuleMesh_avatar")
-surface_material_override/0 = SubResource("Material_avatar")
+surface_material_override/0 = SubResource("StandardMaterial3D_avatar")
 script = ExtResource("res://scripts/FloatingController.gd")
-
-[node name="TCPSubscriber" type="Node" parent="."]
-script = ExtResource("res://scripts/TCPSubscriber.gd")

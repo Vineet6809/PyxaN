@@ -1,16 +1,12 @@
 ; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
-;
-; Format:
-;   [section] key=value
+; but it can also be edited via text.
 
 [application]
 
 config/name="PyXA Avatar"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.3", "Forward+")
-config/icon="res://icon.svg"
+config/features=PackedStringArray("4.4")
 
 [display]
 
