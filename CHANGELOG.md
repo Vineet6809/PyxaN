@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.0] - Phase 15: Production Readiness
+- Implemented standalone build pipeline.
+- Bundled Tauri, Python, and Godot into a unified release artifact.
+
 ## [1.0.0] - Phase 14: The Scout
 - Implemented missing-tool Gap Analysis.
 - Added Skill Proposal UI toast.
