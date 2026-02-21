@@ -1,0 +1,15 @@
+[project]
+name = "pyxa"
+version = "1.0.0"
+description = "PyXA Project Foundation"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "pyzmq",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
