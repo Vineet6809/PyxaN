@@ -33,7 +33,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 PROCESSES: list[dict] = [
     {
         "name": "FastAPI Server",
-        "cmd": [sys.executable, "-m", "uv", "run",
+        "cmd": [sys.executable, "-m",
                 "uvicorn", "src.pyxa.server.api:app",
                 "--host", "127.0.0.1", "--port", "8000", "--reload"],
         "cwd": PROJECT_ROOT,
