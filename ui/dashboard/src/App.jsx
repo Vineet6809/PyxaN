@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ApprovalModal from './components/ApprovalModal';
 
 function App() {
   const [state, setState] = useState({
@@ -51,7 +52,16 @@ function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-slate-950 text-slate-200 font-mono p-4 gap-4 box-border">
+    <div className="flex h-screen w-screen bg-slate-950 text-slate-200 font-mono p-4 gap-4 box-border relative">
+
+      {/* Approval Modal Overlay */}
+      {state.status === "awaiting_approval" && (
+        <ApprovalModal
+          thought={state.current_thought}
+          onApprove={() => sendAction('/agent/approve')}
+          onDeny={() => sendAction('/agent/deny')}
+        />
+      )}
 
       {/* Left Column: System & Local Moltbook */}
       <div className="flex flex-col w-1/3 gap-4">

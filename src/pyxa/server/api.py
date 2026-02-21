@@ -170,3 +170,21 @@ async def agent_stop():
         _agent_loop.pause()
         return {"status": "agent_paused"}
     return {"status": "error", "message": "Agent loop not running"}
+
+
+@app.post("/agent/approve")
+async def agent_approve():
+    """Approve a pending high-risk action."""
+    if _agent_loop and hasattr(_agent_loop, "approval_gate"):
+        _agent_loop.approval_gate.approve()
+        return {"status": "approved"}
+    return {"status": "error", "message": "No pending approval"}
+
+
+@app.post("/agent/deny")
+async def agent_deny():
+    """Deny a pending high-risk action."""
+    if _agent_loop and hasattr(_agent_loop, "approval_gate"):
+        _agent_loop.approval_gate.deny()
+        return {"status": "denied"}
+    return {"status": "error", "message": "No pending approval"}

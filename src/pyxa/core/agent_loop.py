@@ -63,6 +63,10 @@ class AgentLoop:
         self.context_manager = context_manager
         self.model_router = model_router
 
+        # Lazy import to avoid circular dependency
+        from pyxa.security.permissions import ApprovalGate
+        self.approval_gate = ApprovalGate()
+
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
         self._active = threading.Event()  # Can be paused/resumed

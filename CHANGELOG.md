@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 9: The Firewall
+- Implemented Windows Sandbox (.wsb) code execution isolation.
+- Added Human-in-the-Loop Approval Gate.
+- Wired UI Approval Modal to backend.
+
 ## [1.0.0] - Phase 8: Dashboard Integration
 - Wired Tauri frontend to FastAPI backend.
 - Implemented real-time state polling (Thoughts, Metrics, Moltbook).
