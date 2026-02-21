@@ -68,7 +68,12 @@ def _create_mcp_server():
 def _start_mcp_background():
     """Launch the FastMCP server on a daemon thread."""
     global _mcp_server
-    _mcp_server = _create_mcp_server()
+
+    try:
+        _mcp_server = _create_mcp_server()
+    except ImportError:
+        logger.warning("fastmcp not installed — MCP server disabled.")
+        return
 
     def _run():
         try:
