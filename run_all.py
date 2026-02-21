@@ -1,4 +1,134 @@
-import uvicorn
+"""
+run_all.py — Master orchestrator for PyXA v1.0.
+
+Spawns all three processes simultaneously:
+  1. FastAPI backend     (uvicorn on 127.0.0.1:8000)
+  2. Tauri dashboard     (npm run tauri dev inside ui/dashboard)
+  3. Godot avatar sidecar (godot --path ./godot)
+
+All child processes are terminated cleanly when the master
+script receives SIGINT (Ctrl+C) or is killed.
+"""
+
+from __future__ import annotations
+
+import atexit
+import os
+import signal
+import subprocess
+import sys
+import time
+
+# -------------------------------------------------------------------
+# Process definitions
+# -------------------------------------------------------------------
+
+PROCESSES: list[dict] = [
+    {
+        "name": "FastAPI Server",
+        "cmd": [sys.executable, "-m", "uvicorn", "src.pyxa.server.api:app",
+                "--host", "127.0.0.1", "--port", "8000", "--reload"],
+        "cwd": ".",
+    },
+    {
+        "name": "Tauri Dashboard",
+        "cmd": ["npm", "run", "tauri", "dev"],
+        "cwd": os.path.join("ui", "dashboard"),
+    },
+    {
+        "name": "Godot Avatar",
+        "cmd": ["godot", "--path", "./godot"],
+        "cwd": ".",
+    },
+]
+
+# -------------------------------------------------------------------
+# Globals
+# -------------------------------------------------------------------
+
+_children: list[subprocess.Popen] = []
+
+
+def _cleanup() -> None:
+    """Terminate all child processes."""
+    for proc in _children:
+        if proc.poll() is None:
+            print(f"[run_all] Stopping {proc.args[0]}… (pid={proc.pid})")
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+    _children.clear()
+
+
+def _signal_handler(signum, frame):
+    """Handle Ctrl+C gracefully."""
+    print("\n[run_all] Caught signal — shutting down all processes…")
+    _cleanup()
+    sys.exit(0)
+
+
+def main() -> None:
+    signal.signal(signal.SIGINT, _signal_handler)
+    signal.signal(signal.SIGTERM, _signal_handler)
+    atexit.register(_cleanup)
+
+    print("=" * 60)
+    print("  PyXA v1.0 — Master Orchestrator")
+    print("=" * 60)
+
+    for spec in PROCESSES:
+        name = spec["name"]
+        cmd = spec["cmd"]
+        cwd = spec.get("cwd", ".")
+
+        print(f"[run_all] Starting {name}…")
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=cwd,
+                stdout=sys.stdout,
+                stderr=sys.stderr,
+                # On Windows, create a new process group so we can
+                # terminate the tree cleanly.
+                creationflags=(
+                    subprocess.CREATE_NEW_PROCESS_GROUP
+                    if sys.platform == "win32"
+                    else 0
+                ),
+            )
+            _children.append(proc)
+            print(f"[run_all]   → {name} started (pid={proc.pid})")
+        except FileNotFoundError:
+            print(f"[run_all]   ⚠ {name} executable not found — skipping.")
+        except Exception as exc:
+            print(f"[run_all]   ✗ Failed to start {name}: {exc}")
+
+    print()
+    print("[run_all] All processes launched. Press Ctrl+C to stop.")
+    print()
+
+    # Keep the master alive, monitoring children.
+    try:
+        while True:
+            time.sleep(1)
+            # Check for unexpectedly exited children.
+            for proc in _children:
+                ret = proc.poll()
+                if ret is not None:
+                    print(
+                        f"[run_all] Process pid={proc.pid} exited "
+                        f"with code {ret}."
+                    )
+            # Remove dead children from the list.
+            _children[:] = [p for p in _children if p.poll() is None]
+            if not _children:
+                print("[run_all] All processes have exited.")
+                break
+    except KeyboardInterrupt:
+        _signal_handler(None, None)
+
 
 if __name__ == "__main__":
-    uvicorn.run("src.pyxa.server.api:app", host="127.0.0.1", port=8000, reload=True)
+    main()

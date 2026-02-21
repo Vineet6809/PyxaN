@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 6: The Avatar
+- Implemented Godot 4 Sidecar with Levitating Kinematics.
+- Established Sub-5ms TCP Nervous System.
+- Orchestrated FastAPI, Tauri, and Godot in run_all.py.
+
 ## [1.0.0] - Phase 5: The OpenClaw Capabilities
 - Implemented AST Security Scanner for Quarantine.
 - Added Daemon Skills (YouTube PWA, WhatsApp Vision).
