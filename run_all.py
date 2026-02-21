@@ -101,16 +101,21 @@ def main() -> None:
 
         print(f"[run_all] Starting {name}…")
         try:
+            # On Windows, commands like 'npm' or 'godot' might be .cmd or .bat files, 
+            # which Popen can't find without shell=True unless the full extension is given.
+            use_shell = sys.platform == "win32" and cmd[0] != _VENV_PYTHON
+            
             proc = subprocess.Popen(
                 cmd,
                 cwd=cwd,
                 stdout=sys.stdout,
                 stderr=sys.stderr,
+                shell=use_shell,
                 # On Windows, create a new process group so we can
                 # terminate the tree cleanly.
                 creationflags=(
                     subprocess.CREATE_NEW_PROCESS_GROUP
-                    if sys.platform == "win32"
+                    if sys.platform == "win32" and not use_shell
                     else 0
                 ),
             )
