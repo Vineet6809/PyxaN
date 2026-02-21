@@ -1,0 +1,279 @@
+﻿PyXA: Architectural Blueprint and Strategic Analysis for a Deterministic Digital Operator
+1. Executive Summary
+The trajectory of Artificial Intelligence in the mid-2020s has been defined by a paradox: while Large Language Models (LLMs) have achieved near-human capabilities in text generation and reasoning, their ability to meaningfully interact with the digital environments humans inhabit remains severely limited. We have created sophisticated "brains in jars"—chatbots capable of drafting essays or solving coding problems—yet these entities lack the "hands" to organize a file system, navigate a legacy desktop application, or visually verify the outcome of their actions.
+This report presents a comprehensive architectural analysis of PyXA, a system designed to bridge this "Last Mile" gap. PyXA is not a chatbot; it is defined as a Digital Operator. Unlike current agents that rely on fragile DOM-based browser automation or unreliable accessibility APIs, PyXA is a desktop-native, multi-modal intelligence designed to inhabit the Operating System alongside the user. It operates on a philosophy of Zero Trust in the underlying LLM, wrapping probabilistic intelligence within a deterministic, verifiable control loop.
+The proposed architecture is specifically optimized for the Intel Core i5-1235U platform, a ubiquitous mobile processor representing the constraints of modern edge computing. By leveraging specific hardware accelerators—including the Intel Gaussian & Neural Accelerator (GNA 3.0) for ultra-low-power voice activation and the Iris Xe iGPU for visual perception—PyXA demonstrates that capable agentic systems do not require datacenter-grade hardware. They require rigorous architectural discipline, optimized local inference via OpenVINO, and a hybrid connectivity strategy utilizing secure tunneling protocols like zrok.
+This document serves as the definitive technical blueprint for PyXA, detailing its sensory systems, cognitive core, execution safety mechanisms, and future evolution. It provides an exhaustive examination of the system’s pros, cons, and shortcomings, offering a roadmap for immediate development and future research directions.
+________________
+2. The Philosophy of the Digital Operator
+The fundamental distinction between PyXA and existing "AI Agents" (such as Moltbot or varying "computer use" implementations) lies in its ontological definition. PyXA is not a tool that a user wields; it is a resident entity that shares the user's workspace. This necessitates a radical departure from standard software design principles, specifically regarding trust, verification, and persistence.
+2.1 The Untrusted Intelligence Paradigm
+The central architectural tenet of PyXA is: The System Trusts Nothing, Especially the LLM.
+Current LLMs, including state-of-the-art models like Qwen-3 or GPT-4o, are probabilistic engines. They optimize for semantic plausibility, not factual truth. When applied to desktop automation, this tendency manifests as "hallucination of state"—an agent might "click" a button that it expects to be present based on its training data, rather than one that actually exists on the screen.
+PyXA inverts the typical control hierarchy. In standard agents, the LLM acts as the controller, issuing commands that the script blindly executes. In PyXA, the System Controller—a deterministic, rule-based code layer—retains absolute authority. The LLM serves merely as a "Suggestion Engine" or a "Reasoning Unit." Every output from the LLM is treated as a hypothesis that must be rigorously validated against ground-truth data derived from Optical Character Recognition (OCR) and Accessibility Trees before any action is permitted.
+2.2 The OODA-V Loop
+To operationalize this zero-trust philosophy, PyXA extends the classic military OODA (Observe, Orient, Decide, Act) loop into an OODA-V loop: Observe, Orient, Decide, Act, Verify.
+1. Observe: The system captures the state of the environment. Unlike browser agents that rely solely on HTML DOM, PyXA is visually grounded. It utilizes high-frequency screenshots, accessibility trees, and audio input.
+2. Orient: Raw data is processed into semantic understanding. This involves PII (Personally Identifiable Information) redaction, identifying active windows, and determining the "Reading Order" of the screen using advanced OCR models.
+3. Decide: The sanitized context is passed to the cognitive core (Local LLM), which plans the next atomic action.
+4. Act: The System Controller executes the action (e.g., a mouse click or keystroke) through OS-level APIs.
+5. Verify: This is the critical differentiator. Immediately post-action, PyXA re-observes the state to confirm the expected effect occurred. If the action was "Open Settings," and the Settings window is not detected, the system enters a Self-Correction routine rather than proceeding blindly.
+2.3 Desktop-Native and Multi-Modal
+The modern workflow is not contained within a web browser. It spans file explorers, terminal emulators, proprietary legacy applications, and system settings. PyXA is designed as a desktop-native entity. It does not live in a tab; it lives in the system tray.
+Furthermore, human interaction is multi-modal. We speak, we point, and we type. PyXA mirrors this by integrating:
+* Vision: To see the screen as a human does.
+* Voice: To hear commands and provide feedback via TTS.
+* Text/Code: To process complex instructions and structured data.
+________________
+3. Hardware Substrate: Optimization for the Edge
+Deploying a continuous, multi-modal agent on a consumer laptop—specifically the Intel Core i5-1235U with 16GB of RAM—presents significant engineering challenges. This processor, based on the Alder Lake architecture, features a hybrid design with 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores). A naive implementation using standard Python libraries would quickly saturate the CPU and exhaust system memory. PyXA’s architecture is strictly partitioned to exploit the specific accelerators present on this silicon.
+3.1 The Compute Allocation Strategy
+The allocation of compute resources in PyXA is deterministic. We do not rely on the OS scheduler alone; we pin critical inference threads to specific hardware subsystems to ensure responsiveness and thermal management.
+Hardware Component
+	Specification
+	Assigned PyXA Workload
+	Optimization Framework
+	CPU (P-Cores)
+	2 Cores / 4 Threads
+	Cognitive Core (LLM): The reasoning engine runs here during active planning phases.
+	OpenVINO / IPEX
+	CPU (E-Cores)
+	8 Cores / 8 Threads
+	System Controller: UI event loop, screen hashing, log management, and I/O operations.
+	OS Process Priority
+	iGPU (Iris Xe)
+	80 Execution Units
+	Perception Layer (Vision): DeepSeek-OCR2 and Moondream2 models for screen analysis.
+	OpenVINO GPU Plugin
+	NPU / GNA
+	GNA 3.0
+	Voice Activation: Always-on wake word detection ("Pyxa").
+	OpenVINO GNA Plugin
+	RAM
+	16 GB LPDDR4x
+	Shared Resource: Strict budgeting and dynamic model swapping required.
+	NNCF Quantization (INT4)
+	3.2 The Critical Role of GNA 3.0
+The Intel Gaussian & Neural Accelerator (GNA 3.0) is the most underutilized component in the i5-1235U for AI applications. It is an ultra-low-power co-processor designed specifically for continuous audio inference, such as noise suppression and wake-word detection.1
+Running a wake-word listener (like "Hey Pyxa") on the main CPU prevents the processor from entering deep sleep states (C-states), significantly degrading battery life on a laptop. PyXA solves this by offloading the wake-word model to the GNA.
+* Mechanism: Using the OpenVINO toolkit, we compile a lightweight wake-word model (based on architectures like Raven or OpenWakeWord) into a GNA-compatible binary blob.4
+* Impact: This allows the P-cores and E-cores to idle or sleep while the GNA monitors the audio stream at milliwatt power levels. When the keyword is detected, the GNA fires an interrupt that wakes the rest of the system for full processing.
+3.3 Leveraging the Iris Xe iGPU
+The integrated Iris Xe graphics (80 EUs) offers significantly higher throughput for parallel matrix operations than the CPU. However, it shares system memory (RAM) with the CPU.
+* Inference Strategy: PyXA utilizes the iGPU primarily for the Perception Layer. Vision models like OCR require processing large input tensors (screenshots). The iGPU is optimized for these FP16 and INT8 operations.6
+* Concurrency: By offloading vision to the iGPU, the CPU remains free to handle the logic of the System Controller and the sequential token generation of the LLM, effectively pipelining the "See" and "Think" phases of the OODA loop.
+3.4 Memory Management under 16GB Constraints
+The 16GB RAM limit is the hard ceiling for PyXA. The operating system typically consumes 4-6GB, leaving roughly 10GB for the agent. Loading a 7B parameter LLM (approx. 14GB in FP16) is impossible.
+* Quantization: All local models must be quantized to INT4 using Neural Network Compression Framework (NNCF). This reduces a 3B model to approximately 1.8GB - 2.5GB of memory.8
+* Dynamic Swapping: PyXA implements a "Lazy Loading" strategy. The Vision Model (DeepSeek-OCR2) and the Cognitive Model (Qwen-3) are rarely needed simultaneously. The architecture unloads the Vision model from VRAM immediately after the "Observe" phase to make room for the LLM during the "Decide" phase. While this introduces a latency penalty (1-2 seconds for model loading from NVMe SSD), it is the only viable path to run SOTA intelligence on this hardware class.
+________________
+4. The Perception Layer: Visual Grounding
+The Perception Layer is the "Visual Cortex" of the Digital Operator. It is responsible for transforming the raw pixel data of the screen into structured, semantic representations that the LLM can reason about.
+4.1 Evolution of OCR: DeepSeek-OCR2
+As of January 2026, the release of DeepSeek-OCR2 has redefined the capabilities of open-source optical character recognition.9 Traditional OCR engines like Tesseract treat text as a bag of words with coordinates, often failing to capture the structural relationships in complex UIs (e.g., recognizing that a specific label belongs to a specific input field in a grid).
+DeepSeek-OCR2 introduces a "Vision Encoder (DeepEncoder V2)" that mimics human visual attention.9 It understands Visual Reading Order and Layout Semantics.
+* Capability: Instead of just outputting text, DeepSeek-OCR2 can ingest a screenshot of a complex settings panel or a messy PDF invoice and output structured Markdown or JSON that preserves tables, columns, and hierarchies.
+* Visual Context Compression: A critical innovation is "Contexts Optical Compression".10 It encodes the visual information of a screen into a highly compressed set of tokens (reducing token count by 10-20x compared to standard methods). This allows PyXA to maintain a visual history of the user's workflow in its context window without running out of memory.
+4.2 The Hybrid Vision Pipeline
+Despite its power, DeepSeek-OCR2 (at 3B parameters) is too heavy to run on every frame of a 60Hz display. PyXA employs a Hybrid Vision Pipeline to balance accuracy and latency.
+Vision Mode
+	Model Used
+	Frequency
+	Purpose
+	Latency Profile
+	Fast Scan
+	PaddleOCR (v2.7+)
+	1-5 Hz (Continuous)
+	Rapid detection of UI elements, text labels, and active window changes.
+	Ultra-Low (<100ms on CPU)
+	Deep Look
+	DeepSeek-OCR2
+	On-Demand
+	Deep semantic analysis of a document, complex error message, or confusing UI state.
+	High (~1-3s on iGPU)
+	Scene Context
+	Moondream2
+	On-Demand
+	General scene understanding (e.g., "What application is currently open?").
+	Medium (~500ms)
+	Operational Logic: The System Controller runs PaddleOCR in a background thread to maintain a "rough sketch" of the screen. When the LLM signals confusion or requires detailed reading (e.g., "Read the error code in the pop-up"), the system triggers a "Deep Look," spinning up the DeepSeek-OCR2 model on the iGPU for a high-fidelity snapshot.
+4.3 Privacy First: PII Redaction
+A non-negotiable requirement for a local agent is privacy. The system must ensure that sensitive data (Credit Card numbers, SSNs, Private Keys) is never inadvertently logged or passed to an external cloud model (if one is used).
+PyXA integrates Microsoft Presidio (image-redactor module) 11 and DataFog 12 into the perception pipeline before any semantic analysis occurs.
+* Mechanism: A lightweight, CPU-based Spacy model scans the OCR output for PII patterns.
+* Redaction: Detected regions are blurred or blacked out in the image buffer.
+* Impact: The LLM receives a "Sanitized View" of the world. It knows a credit card field exists but sees the value as ``. This ensures that the agent can interact with the field (click it) without memorizing the sensitive data.
+4.4 Visual Hashing for State Verification
+To verify actions efficiently without invoking heavy ML models, PyXA utilizes Perceptual Hashing (pHash).
+* Concept: When the agent plans to click a "Save" button, it calculates the pHash of the screen region where the subsequent dialog is expected to appear.
+* Verification: After the click, it captures a new hash. If the Hamming distance between the pre-action and post-action hashes is zero, the system knows instantly—and with zero inference cost—that the screen did not change, implying the action failed.
+________________
+5. The Cognitive Core: Small Language Models (SLMs)
+The Cognitive Core is the reasoning engine of PyXA. Given the constraints of the i5-1235U, we cannot simply "call GPT-4." We must rely on the emerging class of Small Language Models (SLMs) that offer high reasoning density per parameter.
+5.1 Model Selection: Qwen-3 (3B)
+For the January 2026 timeframe, the Qwen-3 series (specifically the 3B Instruct variant) stands out as the optimal choice for the local controller.13
+* Reasoning vs. Size: Qwen-3 outperforms its predecessors and competitors (like Gemma 2 or Llama 3.2) in coding and tool-use benchmarks.15 It is specifically tuned for "Agentic" behaviors, meaning it understands the concept of calling a function and waiting for a return value.
+* Quantization Performance: When quantized to INT4 via OpenVINO, Qwen-3 3B fits comfortably within 2GB of VRAM and achieves inference speeds of 15-20 tokens per second on the Iris Xe iGPU.17 This responsiveness is critical for a conversational feel.
+5.2 Context Management and Prompt Engineering
+PyXA does not interact with the user via a standard chat interface. The LLM is hidden behind a System Prompt that enforces a strict persona and output format.
+System Prompt Strategy:
+"You are PyXA, a deterministic Digital Operator. You do not explain; you execute. Your output must be valid JSON adhering to the ActionSchema. You have access to the following tools:. Current Observation: {OCR_Data}. Goal: {User_Intent}."
+Context Compression:
+To prevent the 16GB RAM from being overwhelmed by long context windows, PyXA implements a "Sliding Window with Summary" memory.
+1. Immediate History: The last 10 steps are kept in full fidelity (text + visual summaries).
+2. Long-Term Memory: Older steps are summarized into semantic vectors and stored in a local ChromaDB instance. This allows the agent to recall "How I fixed this error last week" without keeping the entire logs in active memory.
+5.3 Fallback and Hybrid Intelligence
+In scenarios where the 3B model lacks the reasoning capacity to solve a problem (e.g., complex debugging or creative writing), PyXA implements a Hybrid Compute strategy.
+* Tiered Inference: The system first attempts to solve the task locally with Qwen-3.
+* Confidence Scoring: If the local model generates an output with low log-probability (low confidence), or if the "Verification" step fails repeatedly, the system escalates the request.
+* Burst to Cloud: Using the zrok secure tunnel (detailed in Section 8), PyXA can forward the sanitized context to a more powerful model hosted privately (e.g., a 72B model on a home server or a cloud instance) to generate a solution, which is then executed locally.
+________________
+6. The Execution & Verification Engine
+The "Body" of PyXA is the execution layer that translates high-level intents into low-level OS events. This layer is designed with a "Safety-First" architecture.
+6.1 Action Primitives
+PyXA executes atomic actions. It does not run opaque scripts. The LLM outputs structured JSON commands that map to specific Python functions in the ExecutionController:
+* click(x, y, double=False)
+* type(text, interval=0.1)
+* drag(start_x, start_y, end_x, end_y)
+* hotkey(keys)
+* wait_for_ui(element_description, timeout)
+Each primitive is wrapped in verification logic. For example, type(text) is not just a keyboard event; it is a sequence: focus field -> type text -> verify text appears via OCR.
+6.2 The Self-Correction Loop
+The defining feature of a Digital Operator is resilience. Standard macros break when a UI loads slowly. PyXA enters a Self-Debugging Mode.
+* Scenario: PyXA attempts to open an app, but the window doesn't appear.
+* Failure Detection: The Verification step (checking for the window title) returns False.
+* Diagnosis: The system takes a fresh screenshot and invokes the local LLM with a specific prompt: "I attempted action X. The expected result Y did not happen. Here is the current screen. Diagnose the failure."
+* Resolution: The LLM might identify a "Update Available" popup blocking the view. It generates a new plan: "Close Popup -> Retry Open App."
+6.3 Safety and the Kill Switch
+Giving an AI control over mouse and keyboard carries inherent risk. PyXA implements a hardware-level Kill Switch.
+* Implementation: Using low-level keyboard hooks (via the keyboard library on Windows/Linux), PyXA listens for a global hotkey (e.g., Ctrl+Alt+P) at the kernel level.
+* Behavior: Triggering this hotkey instantly suspends the execution thread and severs the connection between the LLM and the IO controller.
+* Heuristic Safety: The system also monitors mouse velocity. If the user creates erratic, high-velocity mouse movements (fighting the cursor), PyXA detects this "Human Override" and voluntarily yields control, pausing its execution queue.
+________________
+7. Voice and Interaction Interface
+PyXA enables a "Star Trek" computer experience—an always-listening, responsive voice interface that runs entirely on-device without sending audio to the cloud.
+7.1 Wake Word Detection via GNA 3.0
+As discussed in the Hardware section, the Intel GNA 3.0 is the key enabler here.
+* Model: A custom-trained OpenWakeWord model for the keyword "Pyxa" is optimized using the OpenVINO Model Optimizer.
+* Deployment: The model is loaded onto the GNA device plugin. The audio stream is routed directly to the GNA, bypassing the main CPU pipeline.
+* Latency vs. Power: This provides <200ms latency detection while consuming negligible power, enabling the "Always-On" feature even on battery power.
+7.2 Text-to-Speech (TTS) with VoxCPM
+For the voice of the operator, PyXA utilizes VoxCPM, a state-of-the-art TTS model released in 2026.18
+* Expressivity: Unlike robotic system TTS, VoxCPM offers "Context-Aware" speech generation. It can infer the appropriate tone (e.g., apologetic for an error, concise for a confirmation) from the text.
+* Zero-Shot Cloning: PyXA allows the user to provide a reference audio sample to define the Operator's voice, creating a personalized interaction experience.
+* Streaming: The architecture supports token-streaming. As Qwen-3 generates the textual response, VoxCPM begins synthesizing audio chunks immediately, reducing the "Time to First Audio" to near-conversational levels.
+7.3 The "Cat" UI (Mini Mode)
+Visually, PyXA is designed to be unobtrusive. Its default state is "Mini Mode"—a small, floating widget (often styled as a cat or geometric shape) that sits on top of other windows.
+* Status Indicators: The widget provides subtle visual feedback:
+   * Green Pulse: Listening/Wake Word Active.
+   * Blue Spin: Thinking/Planning.
+   * Yellow Eye: Observing (OCR/Vision Active).
+* Brain View: Clicking the widget expands it into a "Brain Panel," revealing the internal monologue, the queue of planned actions, and the visualization of what the agent "sees" (bounding boxes on the screen). This transparency is vital for building user trust.
+________________
+8. Connectivity and Hybrid Compute
+While PyXA is local-first, it is not isolationist. There are tasks—summarizing a 500-page PDF, advanced coding assistance—that exceed the capabilities of a 3B parameter model and 16GB RAM.
+8.1 The zrok Tunneling Solution
+To enable secure, private extension of capabilities, PyXA adopts zrok (based on OpenZiti).20
+* Superiority over ngrok/Cloudflare:
+   * Privacy: zrok supports "Private Shares," creating a dark-fiber-like overlay network that is not accessible via public DNS or IP scanning.
+   * Integration: It offers a native Python SDK (import zrok), allowing the tunnel to be managed directly within the PyXA codebase without spawning external binaries or fragile subprocesses.
+   * Cost: It is open-source and self-hostable.
+8.2 Burst-to-Cloud Architecture
+PyXA implements a "Burst" capability.
+1. Server Setup: A user can run a "Brain Server" on a powerful home PC or a free Google Colab instance (using T4 GPUs). This server hosts a larger model (e.g., Qwen-72B or DeepSeek-V3).
+2. Tunneling: The server exposes an OpenAI-compatible API endpoint via a private zrok tunnel.
+3. Client Logic: When the local PyXA client encounters a task tagged as complexity: high, it securely forwards the prompt and context to the zrok endpoint. The heavy reasoning happens remotely, and the structured plan is returned to the local client for execution.
+   * Security Note: PII redaction (Section 4.3) occurs locally before any data enters the tunnel.
+________________
+9. Pros, Cons, and Shortcomings
+A rigorous analysis of the PyXA architecture reveals significant advantages but also undeniable limitations inherent to the hardware and current state of AI.
+9.1 Pros: The Strategic Advantage
+* Verifiable Autonomy: The "Zero Trust" verification loop makes PyXA significantly more reliable than "fire-and-forget" macro recorders or pure LLM agents. It can recover from UI glitches that would break other tools.
+* Privacy & Sovereignty: By running OCR, PII redaction, and the core LLM locally, PyXA ensures that sensitive user data (financials, personal emails) never leaves the device in raw form.
+* Hardware Efficiency: The explicit optimization for Intel GNA and Iris Xe demonstrates that effective AI agents do not require $10,000 GPUs. PyXA maximizes the ROI of standard consumer hardware.
+* Resilience: The "Self-Correction" capability allows the agent to adapt to minor UI changes (e.g., a button moving slightly) without needing script rewriting.
+9.2 Cons: The Trade-offs
+* Setup Complexity: Unlike a cloud-based SaaS, PyXA requires significant local setup: installing OpenVINO drivers, configuring GNA, and managing Python environments. It is not yet a "one-click" consumer product.
+* Memory Pressure: The 16GB RAM limit is a constant bottleneck. "Lazy Loading" (swapping models in and out) introduces latency. The user cannot run heavy creative apps (like Adobe Premiere) and PyXA simultaneously without performance degradation.
+* Battery Impact: While GNA is efficient, running the Vision model on the iGPU and the LLM on the CPU triggers high power states. Continuous active use will drain a laptop battery in 2-3 hours.
+9.3 Shortcomings and Unsatisfied Requirements
+* Lack of "Deep" Learning: PyXA currently does not "learn" in the deep learning sense. It accumulates a database of successful plans (RAG), but it does not fine-tune its own weights. If it fails at a task 10 times, it doesn't fundamentally "get smarter" unless the user manually updates the prompt or code.
+* Single-Agent Isolation: PyXA is currently a solipsistic entity. It cannot collaborate with other agents. If a user has a PyXA on their phone and one on their PC, they do not share a unified consciousness or state.
+* Vulnerability to "UI Hallucinations": While DeepSeek-OCR2 is excellent, it is not perfect. Extremely cluttered or non-standard UIs (like game interfaces or highly stylized web apps) can still confuse the vision encoder, leading to "Perceptual Hallucinations" where the agent sees things that aren't there.
+________________
+10. Future Research Directions
+To evolve PyXA from a prototype to a ubiquitous platform, research must focus on the following frontiers:
+10.1 Agent-to-Agent (A2A) Protocols
+The next logical step is Multi-Agent Collaboration. Research into protocols like Agent2Agent (A2A) 22 is critical. This would allow PyXA to negotiate with external agents—for example, a PyXA instance could negotiate a meeting time with a colleague's agent without either human needing to open a calendar app. This requires standardized, secure message-passing formats beyond simple JSON.
+10.2 Self-Evolving Skills
+Currently, PyXA's skills (Python functions) are static. Future research should explore Self-Coding Capabilities.
+* Concept: PyXA observes a human performing a repetitive task (e.g., downloading a monthly bank statement).
+* Synthesis: The agent uses its LLM to write a new Python script to automate this flow.
+* Verification: The code is executed in a secure sandbox. If it replicates the outcome successfully, it is "committed" to the agent's permanent skill library. This moves the system from "Automated" to "Autopoietic" (self-creating).
+10.3 Migration to NPU (Neural Processing Unit)
+While the i5-1235U relies on the GNA and iGPU, the subsequent generations of Intel chips (Meteor Lake / Arrow Lake) include powerful, dedicated NPUs.
+* Research: Porting the Cognitive Layer (LLM) entirely to the NPU using the Intel NPU Acceleration Library.23
+* Goal: This would free up the iGPU for user graphics and the CPU for OS tasks, potentially doubling battery life and eliminating the system responsiveness penalty associated with running local AI.
+10.4 Standardized Tooling via MCP
+Adopting the Model Context Protocol (MCP) 24 is essential for interoperability. Rather than PyXA having its own proprietary tool definitions, it should act as an MCP Client. This would allow it to instantly utilize any tool or resource (database connections, API wrappers) that has been defined for the broader ecosystem (e.g., for Claude or ChatGPT), instantly expanding its capability set without custom code.
+________________
+11. Implementation Roadmap
+To realize the PyXA architecture, a phased development approach is recommended to prioritize stability and safety before capability.
+Phase 0: Foundation (The Body)
+* Objective: Build a safe, verify-only remote control.
+* Deliverables:
+   * ExecutionController with hardware-level kill switch.
+   * VerificationEngine using basic Perceptual Hashing.
+   * Structured Logging system (Git-based history of actions).
+Phase 1: The Senses (Perception)
+* Objective: Enable the system to "see" and "read" the desktop.
+* Deliverables:
+   * Pipeline integration of PaddleOCR (OpenVINO CPU) for fast scanning.
+   * Pipeline integration of DeepSeek-OCR2 (OpenVINO iGPU) for deep reading.
+   * PII Redaction integration (Presidio).
+Phase 2: The Brain (Cognition)
+* Objective: Enable basic reasoning and planning.
+* Deliverables:
+   * Integration of Qwen-3 (INT4) via OpenVINO.
+   * Implementation of the OODA-V loop logic.
+   * Basic Skill Registry (File IO, App Launching).
+Phase 3: The Voice (Interface)
+* Objective: Enable hands-free interaction.
+* Deliverables:
+   * Compilation and deployment of GNA 3.0 Wake Word model.
+   * Integration of VoxCPM for TTS.
+   * "Cat" UI widget development.
+Phase 4: Hybrid Expansion
+* Objective: Handle complex workloads and "burst" compute.
+* Deliverables:
+   * zrok Tunneling module implementation.
+   * Server-side script for Colab/Home Server offloading.
+   * Logic for dynamic task routing (Local vs. Cloud).
+12. Conclusion
+PyXA represents a necessary evolution in personal computing. It acknowledges that the future of AI is not just in generating text, but in acting upon the world. By adhering to a rigorous architecture that assumes the fallibility of LLMs and mitigates it through deterministic verification and hardware-aware optimization, PyXA offers a viable path toward a truly useful Digital Operator. It transforms the computer from a passive tool into an active collaborator, capable of observing, thinking, and doing—all while respecting the user's privacy and the constraints of the edge.
+Works cited
+1. Intel® GNA 3.0 - 002 - ID:759603 | Intel® Processor and Intel® Core™ i3 and Intel® Core™ 3 N-Series, accessed on January 28, 2026, https://edc.intel.com/content/www/us/en/design/products/platforms/processor-and-core-i3-n-series-datasheet-volume-1-of-2/intel-gna-3-0/
+2. Intel GNA Engine Adds Vision - TechInsights, accessed on January 28, 2026, https://www.techinsights.com/blog/intel-gna-engine-adds-vision
+3. AI, TSN, and More: 13th Gen Intel Core Processors - SECO, accessed on January 28, 2026, https://www.seco.com/blog/ai-tsn-and-more-13th-gen-intel-core-processors
+4. GNA Device - OpenVINO™ documentation, accessed on January 28, 2026, https://docs.openvino.ai/2023.3/openvino_docs_OV_UG_supported_plugins_GNA.html
+5. Configurations for Intel® Gaussian & Neural Accelerator (GNA) with OpenVINO, accessed on January 28, 2026, https://docs.openvino.ai/2023.3/openvino_docs_install_guides_configurations_for_intel_gna.html
+6. Introduction, accessed on January 28, 2026, https://docs.openvino.ai/2024/_static/benchmarks_files/OV-2024.6-Performance-Data.xlsx
+7. Running OpenVINO Models on Intel Integrated GPU | LearnOpenCV #, accessed on January 28, 2026, https://learnopencv.com/running-openvino-models-on-intel-integrated-gpu/
+8. OpenVINO/Qwen2.5-7B-Instruct-int4-ov - Hugging Face, accessed on January 28, 2026, https://huggingface.co/OpenVINO/Qwen2.5-7B-Instruct-int4-ov
+9. DeepSeek OCR 2: Complete Guide to Running & Fine-tuning in 2026 - DEV Community, accessed on January 28, 2026, https://dev.to/czmilo/deepseek-ocr-2-complete-guide-to-running-fine-tuning-in-2026-3odb
+10. DeepSeek-OCR: How Optical Compression Redefines Long Context | IntuitionLabs, accessed on January 28, 2026, https://intuitionlabs.ai/articles/deepseek-ocr-optical-compression
+11. Presidio Image Redactor - Microsoft Open Source, accessed on January 28, 2026, https://microsoft.github.io/presidio/image-redactor/
+12. DataFog/datafog-python: Lightning-fast PII detection and anonymization library with 190x performance advantage - GitHub, accessed on January 28, 2026, https://github.com/DataFog/datafog-python
+13. The Best Open-Source Small Language Models (SLMs) in 2026 - BentoML, accessed on January 28, 2026, https://www.bentoml.com/blog/the-best-open-source-small-language-models
+14. Qwen3 Day0 deployment on Intel OpenVINO - Medium, accessed on January 28, 2026, https://medium.com/openvino-toolkit/qwen3-day0-deployment-on-intel-openvino-d9057139da3f
+15. Running Full Qwen 2.5 Series – Performance and Resource Allocation Review, accessed on January 28, 2026, https://gpustack.ai/running-full-qwen-2-5-series/
+16. Qwen3-30B-A3B runs at 12-15 tokens-per-second on CPU : r/LocalLLaMA - Reddit, accessed on January 28, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1kag4er/qwen330ba3b_runs_at_1215_tokenspersecond_on_cpu/
+17. Qwen2.5 Speed Benchmark - Qwen - Read the Docs, accessed on January 28, 2026, https://qwen.readthedocs.io/en/v2.5/benchmark/speed_benchmark.html
+18. openbmb/VoxCPM-0.5B - Hugging Face, accessed on January 28, 2026, https://huggingface.co/openbmb/VoxCPM-0.5B
+19. Paper page - VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning - Hugging Face, accessed on January 28, 2026, https://huggingface.co/papers/2509.24650
+20. zrok/sdk/python/examples/proxy/README.md at main - GitHub, accessed on January 28, 2026, https://github.com/openziti/zrok/blob/main/sdk/python/examples/proxy/README.md
+21. The zrok SDK - NetFoundry, accessed on January 28, 2026, https://netfoundry.io/docs/openziti/blog/the-zrok-sdk
+22. AI Agent Protocols 2026: The Complete Guide to Standardizing AI Communication, accessed on January 28, 2026, https://www.ruh.ai/blogs/ai-agent-protocols-2026-complete-guide
+23. Welcome to Intel® NPU Acceleration Library's documentation!, accessed on January 28, 2026, https://intel.github.io/intel-npu-acceleration-library/index.html
+24. Linux Foundation Announces the Formation of the Agentic AI Foundation (AAIF), Anchored by New Project Contributions Including Model Context Protocol (MCP), goose and AGENTS.md, accessed on January 28, 2026, https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation
+25. What Is MCP, ACP, and A2A? AI Agent Protocols Explained - Boomi, accessed on January 28, 2026, https://boomi.com/blog/what-is-mcp-acp-a2a/

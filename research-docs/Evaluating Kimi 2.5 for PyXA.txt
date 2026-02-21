@@ -1,0 +1,178 @@
+﻿Architectural Synthesis of Moonshot AI Kimi 2.5: Cognitive Capabilities, Computational Logistics, and Integration Viability for the PyXA Digital Operator Ecosystem
+1. Introduction: The Convergence of Agentic Intelligence and Edge Constraints
+The trajectory of computational intelligence in the mid-2020s has been defined by a marked bifurcation in architectural philosophy. On one vector, frontier laboratories are pursuing "Big Iron" intelligence—models like Kimi 2.5, DeepSeek-V3, and GPT-5.2—which leverage trillions of parameters, massive Mixture-of-Experts (MoE) architectures, and dedicated datacenter infrastructure to achieve reasoning capabilities that rival human experts. On the opposing vector, a parallel revolution is occurring at the edge, driven by the democratization of "Small Language Models" (SLMs) and the "Digital Operator" paradigm, typified by projects such as PyXA. This latter approach seeks to embed autonomous, persistent intelligence directly into consumer hardware, specifically the constrained environment of laptops running processors like the Intel Core i5-1235U.
+The PyXA framework, described in the research material as a "Zero-Trust Digital Operator," represents the vanguard of this edge-native philosophy. Unlike passive chatbots that exist in browser tabs, PyXA is an embodied agent designed to inhabit the operating system, verify its actions through visual grounding, and execute complex workflows with a high degree of autonomy. However, the efficacy of such an operator is fundamentally limited by the "Cognitive Core" that drives its decision-making loop. The current reliance on Qwen 2.5 3B for local reasoning provides speed and privacy but lacks the deep architectural planning and visual causal reasoning required for high-fidelity software engineering and complex system orchestration.
+This report provides an exhaustive technical analysis of Kimi 2.5 (K2.5), the latest frontier model from Moonshot AI, to evaluate its suitability as the next-generation cognitive brain for PyXA. Released in late January 2026, Kimi 2.5 introduces a native multimodal MoE architecture trained on 15 trillion tokens, featuring a revolutionary "Agent Swarm" capability that allows for self-directed parallel execution. The analysis will dissect Kimi 2.5’s specifications, benchmark performance, and API economics, juxtaposing them against the rigorous hardware constraints of the PyXA deployment target. It further explores the emergent potential of "Distilled" models—specifically the TeichAI Qwen3-4B-Thinking-Kimi-Distill variants—as a means to bridge the gap between trillion-parameter cloud intelligence and the 16GB memory wall of the edge.
+The subsequent sections detail a "Split-Brain" integration strategy, proposing a hybrid architecture where Kimi 2.5 serves as a cloud-based "Strategic Orchestrator" for planning and visual debugging, while a distilled local model handles the sub-200ms "Tactical Execution" loop. This synthesis aims to resolve the inherent tension between the need for state-of-the-art reasoning and the physical limitations of the Intel i5-1235U platform, ultimately charting a roadmap for the evolution of PyXA into a production-grade autonomous engineer.
+________________
+2. Kimi 2.5: Technical Anatomy of a Frontier Agent
+To assess the utility of Kimi 2.5 within the PyXA ecosystem, it is imperative to first deconstruct the model's underlying architecture. Kimi 2.5 is not merely a text generator; it is engineered from the ground up as a "Native Agentic Model," designed to interact with tools, process visual inputs, and maintain coherence over extended execution horizons.
+2.1 The Mixture-of-Experts (MoE) Infrastructure
+The structural foundation of Kimi 2.5 is a massive Mixture-of-Experts (MoE) architecture. This design paradigm represents a critical shift from dense models, allowing for the scaling of total parameter counts—and thus knowledge capacity—without a proportional increase in computational cost per token generation.
+* Parameter Scale: The model encompasses a total of 1 Trillion (1T) parameters.1 This scale places it in the rarefied tier of models capable of encoding vast repositories of world knowledge, programming syntax across thousands of languages, and complex logical heuristics.
+* Active Parameters: Despite the trillion-parameter footprint, the model activates only 32 Billion (32B) parameters for any given forward pass.1 This sparsity is achieved through a gating mechanism that routes input tokens to specific "expert" networks best suited to handle them.
+* Granularity of Experts: The architecture consists of 384 specialized experts, with 8 experts selected per token.1 This high degree of granularity ensures that the model can dynamically allocate computational resources based on the complexity of the input. For a simple Python syntax query, it might route to coding experts; for a complex visual UI analysis, it engages vision and reasoning experts.
+* Shared Experts: Complementing the specialized experts is 1 shared expert that remains active for every token, ensuring contextual consistency and preventing the "expert fragmentation" that can plague less sophisticated MoE designs.1
+For the PyXA application, this architecture offers a significant theoretical advantage. The 32B active parameter count suggests that inference latency via API would be comparable to models like Llama 3 70B, yet the reasoning depth draws from the full 1T parameter reservoir. This efficiency is critical for an agent that relies on rapid decision cycles.
+2.2 Native Multimodality and Visual Causal Flow
+A defining characteristic of Kimi 2.5 is its status as a Native Multimodal Model. Unlike architectures that graft a separate vision encoder onto a pre-trained text LLM—often resulting in a loss of nuance or "modal disconnects"—Kimi 2.5 was pre-trained on a mixed corpus of 15 trillion visual and text tokens.1
+* MoonViT Vision Encoder: The visual processing is handled by MoonViT, a proprietary encoder with 400 Million parameters.1 While compact compared to the LLM backbone, this encoder is highly optimized for the high-resolution requirements of document analysis and user interface (UI) understanding.
+* Visual Causal Flow: The native integration enables a capability Moonshot AI terms "Visual Causal Flow." The model does not just identify objects in an image; it reasons about cause-and-effect relationships within the visual domain. It can predict how a UI state will transition following a user interaction, a capability marketed as "Coding with Vision".3
+* Input Flexibility: The model supports interleaved inputs of text, images, and video. Video content is processed via spatial-temporal pooling to compress features before projection into the LLM, allowing the model to analyze video demonstrations of bug reproduction or workflow execution without exhausting the context window.2
+For PyXA, which currently relies on a disjointed perception pipeline involving DeepSeek-OCR2 and standard OCR, Kimi 2.5 represents a unified alternative. Instead of converting a screenshot to text and losing spatial context, PyXA could pass the raw screenshot to Kimi 2.5, allowing the model to understand the semantics of the UI—distinguishing an active "Submit" button from a disabled one based on color grading, context, and position.
+2.3 Context Window and Long-Thinking Capabilities
+The operational memory of a digital operator is bounded by its context window. Kimi 2.5 provides a massive 256,000 (256k) token context window.1
+* Contextual Depth: This capacity (roughly equivalent to 384 pages of text) allows PyXA to inject immense amounts of state data into the model. This could include the full accessibility tree of the Windows desktop, the complete source code of the active project, and extended logs of previous actions and errors.
+* Context Caching: The architecture supports automatic context caching, significantly reducing the cost and latency of repetitive queries. For an agent like PyXA that repeatedly polls the screen state, this feature is economically vital, dropping input costs from $0.60 to $0.10 per million tokens for cached content.5
+* Thinking Mode: Kimi 2.5 incorporates a "Thinking" mode akin to OpenAI’s o1, allowing the model to generate hidden reasoning traces before outputting a final response. This "System 2" computation is essential for resolving complex dependency graphs or debugging subtle race conditions in the PyXA codebase, tasks where "System 1" (instant) models often hallucinate.4
+2.4 Performance and Efficiency Through Quantization
+To facilitate efficient serving of such a massive model, Moonshot AI employs native INT4 quantization.4
+* Throughput: This quantization yields a 2x improvement in generation speed without degrading reasoning performance. Benchmark data indicates output speeds of approximately 111 tokens per second.7
+* Latency Profile: While the "Time to First Token" (TTFT) can be high due to the Thinking process (6+ seconds in some benchmarks), the high throughput ensures that once generation begins, complex code solutions or plans are delivered rapidly.8
+This combination of massive scale, native vision, and efficient quantization positions Kimi 2.5 as a formidable candidate for the "Cloud Brain" of an autonomous agent.
+________________
+3. Cognitive Capabilities: Benchmarking for the Digital Operator
+The viability of Kimi 2.5 as the cognitive core for PyXA depends on its demonstrated performance in three specific domains: Code Synthesis, Visual UI Understanding, and Agentic Orchestration.
+3.1 Software Engineering Proficiency
+In the domain of coding, Kimi 2.5 demonstrates frontier-level capabilities that directly address PyXA's self-improvement mandate.
+* SWE-bench Verified: The model achieves a score of 76.8% on SWE-bench Verified 4, a rigorous benchmark evaluating an LLM's ability to resolve real-world GitHub issues. This score places it in direct competition with GPT-4o and Claude 3.5 Sonnet, and significantly ahead of older models.
+* LiveCodeBench: Scoring 85.0% on LiveCodeBench v6 4, Kimi 2.5 exhibits strong performance on contemporary coding challenges, indicating a robust grasp of modern syntax and algorithmic logic.
+* Visual Coding: The model's ability to generate fully functional front-end interfaces from visual inputs (screenshots or sketches) is particularly relevant. It can implement complex interactive layouts and animations that mirror the input image, a task where text-only models frequently fail.3
+For PyXA, this implies that Kimi 2.5 is capable of not only writing Python scripts for automation but also generating the PyQt6 UI layouts and Godot GDScript required for the agent's visual avatar and interface updates.
+3.2 The Agent Swarm Paradigm
+The most distinct innovation in Kimi 2.5 is the Agent Swarm capability. Unlike traditional linear agents, Kimi 2.5 can self-direct a swarm of sub-agents to execute tasks in parallel.
+* Orchestration: The model can autonomously spawn up to 100 sub-agents and coordinate 1,500 tool calls within a single session.3
+* Efficiency: This parallelization reduces total execution time by up to 4.5x compared to single-agent sequential execution.3
+* Benchmarks:
+   * Humanity's Last Exam (HLE): On the HLE benchmark with tools, Kimi 2.5 scores 50.2%, surpassing GPT-5.2 (45.5%) and Claude Opus 4.5 (43.2%).4
+   * BrowseComp: In agentic search tasks using swarm mode, it achieves 78.4%.4
+This capability is revolutionary for a desktop operator. PyXA could leverage Kimi 2.5 to parallelize heavy information retrieval tasks. For instance, if the user commands PyXA to "Audit the security of all 20 repositories in my GitHub organization," a linear agent would process them one by one, taking hours. Kimi 2.5 could spawn a swarm to audit all 20 simultaneously, aggregating the results in minutes.
+3.3 Visual Grounding and UI Interaction
+A desktop agent must accurately interpret the screen to function effectively.
+* OCR Accuracy: Kimi 2.5 achieves 92.3% on OCRBench, significantly outperforming GPT-5.2 (80.7%).2 This high accuracy suggests it could potentially replace dedicated OCR engines for complex document parsing.
+* Semantic Understanding: The model's training allows it to understand the semantics of GUI elements—distinguishing between a "primary" action button and a "secondary" cancel button based on visual cues like color and position. This is critical for PyXA's Visual Grounding mechanism, where the agent must verify if an action (like clicking a button) actually occurred by visually confirming the change in the UI state.
+________________
+4. Hardware Constraints and the "Memory Wall"
+The theoretical capabilities of Kimi 2.5 must be reconciled with the physical reality of the PyXA deployment environment. The user has specified an Intel Core i5-1235U laptop with 16GB of RAM as the target hardware. This constraint creates a hard "Memory Wall" that dictates the integration strategy.
+4.1 The Impossibility of Local Execution
+The Intel Core i5-1235U is a mobile processor based on the Alder Lake architecture, featuring 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores), with a shared Unified Memory Architecture (UMA).
+* Model Size: The full Kimi 2.5 model contains 1 trillion parameters. Even with aggressive 1.58-bit quantization (using technologies like Unsloth Dynamic GGUF), the model size is approximately 230-240 GB.12 This exceeds the total storage capacity of many laptops and is 15x larger than the available 16GB RAM.
+* Memory Bandwidth: Running a model with 32B active parameters requires massive memory bandwidth (typically provided by HBM3 in datacenter GPUs). The DDR4/LPDDR4x bandwidth of a consumer laptop (~50 GB/s) would result in token generation speeds of <0.1 tokens per second, rendering the system unusable for interactive tasks.
+* No Small Dense Variant: As of the current release cycle, Moonshot AI has not released a standard "distilled" 7B or 8B version of the Kimi 2.5 MoE model suitable for direct consumer hardware execution.14
+Conclusion: Running the full Kimi 2.5 model locally on the PyXA hardware is technically impossible. It cannot be the "Local Brain."
+4.2 The Role of Distilled Models: TeichAI Qwen3-4B-Thinking
+However, the research identifies a crucial development: the emergence of distilled models derived from the Kimi 2.5 lineage. Specifically, the TeichAI/Qwen3-4B-Thinking-2507-Kimi-K2-Thinking-Distill-GGUF model 15 represents a viable local alternative.
+* Model Specs: This is a 4 Billion parameter model based on Qwen 3, fine-tuned on reasoning traces distilled from Kimi 2.5 (Thinking Mode).
+* Resource Footprint: A 4-bit quantized version (Q4_K_M) of a 4B model typically consumes ~2.5 - 3 GB of RAM. This fits comfortably within the "Zero-Sum Memory" budget of the PyXA architecture (which allocates ~8GB for AI components).
+* Capabilities: While significantly less powerful than the 1T parent model, this distilled variant retains the "Thinking" pattern and reasoning style of Kimi 2.5. It is suitable for the low-latency "Reflex Loop" of the agent—handling basic command interpretation, UI navigation logic, and function calling with sub-200ms latency on the i5 CPU.
+4.3 Cloud API Viability
+For tasks exceeding the capacity of the 4B local model, PyXA must leverage the Kimi 2.5 API.
+* Compatibility: The Kimi API is fully OpenAI-compatible 5, requiring only a change in base_url and api_key in the existing client code.
+* Economics: The pricing model is highly competitive: $0.50 - $0.60 per 1M input tokens and $2.50 - $3.00 per 1M output tokens.7 This is approximately 9x cheaper than Claude Opus 4.5 ($5/$25).10
+* Implication: This low cost structure allows PyXA to perform "Context Dumping"—sending full accessibility trees, error logs, and high-resolution screenshots to the cloud for analysis without incurring prohibitive costs.
+________________
+5. Architectural Integration Strategy: The Split-Brain Topology
+Given the constraints and capabilities outlined above, the optimal architecture for PyXA is a Split-Brain Topology. This approach divides cognitive labor between a low-latency local model (The Hindbrain) and a high-capacity cloud model (The Forebrain).
+5.1 The Hindbrain: Local "Reflex" Execution
+The Hindbrain is responsible for the immediate, tactical execution of the agent. It must operate in real-time, respecting the user's privacy and the system's latency budget.
+* Model: TeichAI/Qwen3-4B-Thinking-Kimi-Distill (GGUF).
+* Host: Local Intel i5-1235U, running via llama.cpp with Vulkan offloading to the Iris Xe GPU.
+* Responsibilities:
+   * Real-time UI Navigation: Interpreting natural language commands like "Click the Start button" or "Open Spotify" into coordinate actions.
+   * Sanitization: Running the Microsoft Presidio PII redaction pipeline to strip sensitive data before any information is sent to the cloud.
+   * Safety Checks: Verifying that proposed actions do not violate safety constraints (e.g., preventing rm -rf / commands).
+   * Latency: < 200ms for inference, enabling a snappy user experience.
+5.2 The Forebrain: Cloud "Strategic" Orchestration
+The Forebrain handles complex reasoning, planning, and tasks requiring broad world knowledge.
+* Model: Kimi 2.5 (API) via Moonshot Platform or OpenRouter.
+* Responsibilities:
+   * Complex Planning: Decomposing abstract user intents (e.g., "Plan a travel itinerary and book flights") into a sequence of atomic actions for the Hindbrain.
+   * Visual Debugging: Analyzing screenshots of errors or broken UIs that the local vision (Windows.Media.Ocr) cannot parse or understand.
+   * Code Generation: Writing complex Python scripts or new "Skills" (defined in SKILL.md) for PyXA to execute locally.
+   * Swarm Operations: Leveraging the "Agent Swarm" capability to perform parallel research or data aggregation tasks.
+* Latency: 1-5 seconds. This latency is acceptable for "Cognitive" tasks where the user expects the agent to "think."
+5.3 Implementation of the "Swarm" Interface
+To utilize Kimi 2.5's unique Swarm capabilities, PyXA's router (router.py) must be upgraded to support asynchronous concurrency.
+* Current State: PyXA executes steps sequentially (single-threaded).
+* New State: When the Forebrain (Kimi) returns a "Swarm Plan" (a list of independent tasks), PyXA must spin up multiple virtual workers.
+* Mechanism: Since Python on the i5 is bound by the Global Interpreter Lock (GIL), PyXA should use asyncio to manage concurrent network-bound tasks (like web scraping or API calls) delegated by the Swarm. The local Qwen model acts as the "dispatcher," routing results back to the Kimi API for synthesis.
+5.4 The Vision Pipeline Upgrade
+Currently, PyXA uses a "Two-Eyed" approach with Windows.Media.Ocr (Fast) and DeepSeek-OCR2 (Slow/Cloud). Kimi 2.5 offers a superior alternative to the DeepSeek-OCR2 leg.
+* Strategy: Deprecate DeepSeek-OCR2 in favor of Kimi 2.5's native vision calls.
+* Advantage: Kimi 2.5 provides not just text extraction but semantic reasoning. It can explain why a UI element is disabled or suggest the correct next step based on the visual state, providing a "Visual Doctor" capability that pure OCR lacks.
+________________
+6. Comparative Benchmarking
+To validate this architectural choice, we compare the proposed Kimi-centric stack against other potential configurations.
+Metric
+	PyXA Hybrid (Kimi 2.5 + Distill)
+	Pure Local (Qwen 2.5 3B)
+	Pure Cloud (Claude 3.5 Sonnet)
+	Reasoning Power
+	Extreme (1T MoE)
+	Moderate (3B)
+	Very High
+	Privacy
+	High (Local PII Redaction)
+	Maximum (Air-gapped)
+	Moderate (Cloud Dependent)
+	Cost (API)
+	Low ($0.60 / 1M)
+	Zero
+	High ($3.00 / 1M)
+	Latency (Reflex)
+	< 200ms (Local Distill)
+	< 200ms
+	~1.5s (Network)
+	Agentic Capability
+	Swarm / Parallel
+	Linear
+	Sequential
+	Coding Quality
+	SOTA (76.8% SWE)
+	Basic Scripting
+	SOTA (High Reliability)
+	Memory Footprint
+	~3GB (Local Distill)
+	~2.5GB
+	N/A
+	Analysis: The PyXA Hybrid configuration offers the best of both worlds. It maintains the zero-cost, low-latency responsiveness of the Pure Local model for 90% of interactions while unlocking the SOTA reasoning and Swarm capabilities of Kimi 2.5 for complex tasks—all at a fraction of the cost of running a pure Claude Sonnet stack.
+________________
+7. Implementation Roadmap
+The transition to this Kimi-powered architecture should follow a phased implementation plan.
+Phase 1: Cognitive Brain Transplant (API)
+* Action: Update brain.py to support the OpenAI-compatible Kimi endpoint.
+* Task: Configure base_url="https://api.moonshot.ai/v1" and api_key.
+* Logic: Implement logic to route "High Complexity" tasks (tagged via the local router) to the Kimi API instead of the local model.
+Phase 2: Local Distillation (The Hindbrain)
+* Action: Download the TeichAI/Qwen3-4B-Thinking-2507-Kimi-K2-Thinking-Distill-GGUF model.
+* Task: Configure llama-cpp-python to load this model with GPU offloading to the Iris Xe.
+* Validation: Benchmark response times on the i5-1235U to ensure they remain under the 200ms threshold for simple commands.
+Phase 3: Swarm Logic Integration
+* Action: Refactor router.py to support asyncio based task execution.
+* Task: Implement a "Swarm Handler" that parses Kimi's parallel tool calls and dispatches them to concurrent worker loops.
+* Goal: Enable PyXA to perform multi-tab web browsing or multi-file editing in parallel.
+Phase 4: Visual Grounding Update
+* Action: Replace DeepSeek-OCR2 calls with Kimi Vision API calls.
+* Task: Implement a "Visual Debugger" mode where PyXA takes a screenshot upon task failure and sends it to Kimi with the prompt: "Diagnose why this action failed based on the screen state."
+________________
+8. Conclusion
+Kimi 2.5 represents a paradigm shift for agentic AI, offering a unique combination of reasoning scale, visual nativity, and swarm orchestration at a disruptive price point. While the physical constraints of the Intel Core i5-1235U render local deployment of the full model impossible, the architecture of PyXA is perfectly suited to a hybrid approach. By integrating Kimi 2.5 as a cloud-based "Strategic Orchestrator" and leveraging the new distilled Qwen-Kimi variants as a local "Tactical Executor," developers can build a Digital Operator that is responsive, economically viable, and cognitively superior to existing solutions. This "Split-Brain" architecture fulfills the original vision of PyXA: an embodied intelligence that lives on the desktop but thinks with the power of a datacenter.
+Works cited
+1. moonshotai/Kimi-K2.5 - Hugging Face, accessed on February 1, 2026, https://huggingface.co/moonshotai/Kimi-K2.5
+2. kimi-k2.5 Model by Moonshotai - NVIDIA NIM APIs, accessed on February 1, 2026, https://build.nvidia.com/moonshotai/kimi-k2.5/modelcard
+3. Kimi K2.5: Visual Agentic Intelligence | Technical Report, accessed on February 1, 2026, https://www.kimi.com/blog/kimi-k2-5.html
+4. Kimi K2.5 API | Together AI, accessed on February 1, 2026, https://www.together.ai/models/kimi-k2-5
+5. Kimi K2.5 - Moonshot AI Open Platform - Kimi Large Language Model API Service, accessed on February 1, 2026, https://platform.moonshot.ai/docs/guide/kimi-k2-5-quickstart
+6. Model Inference Pricing Explanation - Moonshot AI Open Platform - Kimi Large Language Model API Service, accessed on February 1, 2026, https://platform.moonshot.ai/docs/pricing/chat
+7. Kimi K2.5 (Reasoning) Intelligence, Performance & Price Analysis, accessed on February 1, 2026, https://artificialanalysis.ai/models/kimi-k2-5
+8. Post your hardware/software/model quant and measured performance of Kimi K2.5, accessed on February 1, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1qriwnv/post_your_hardwaresoftwaremodel_quant_and/
+9. Introducing Kimi K2.5, Open-Source Visual Agentic Intelligence : r/LocalLLaMA - Reddit, accessed on February 1, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1qo595n/introducing_kimi_k25_opensource_visual_agentic/
+10. Four Giants, One Winner: Kimi K2.5 vs GPT-5.2 vs Claude Opus 4.5 vs Gemini 3 Pro Comparison | by Cogni Down Under | Jan, 2026 | Medium, accessed on February 1, 2026, https://medium.com/@cognidownunder/four-giants-one-winner-kimi-k2-5-vs-gpt-5-2-vs-claude-opus-4-5-vs-gemini-3-pro-comparison-38124c85d990
+11. Kimi k2.5 vs. Claude Opus 4.5: The 2026 Agentic AI Showdown - Vertu, accessed on February 1, 2026, https://vertu.com/lifestyle/kimi-k2-5-vs-claude-opus-4-5-why-this-open-source-giant-is-the-new-king-of-agentic-ai/
+12. Kimi K2.5: How to Run Locally Guide | Unsloth Documentation, accessed on February 1, 2026, https://unsloth.ai/docs/models/kimi-k2.5
+13. Kimi K2 Thinking: Run Locally Guide | Unsloth Documentation, accessed on February 1, 2026, https://unsloth.ai/docs/models/tutorials/kimi-k2-thinking-how-to-run-locally
+14. Kimi-Dev-72B : r/LocalLLaMA - Reddit, accessed on February 1, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1lcw50r/kimidev72b/
+15. TeichAI/Qwen3-4B-Thinking-2507-Kimi-K2-Thinking-Distill-GGUF Free Chat Online, accessed on February 1, 2026, https://skywork.ai/blog/models/teichai-qwen3-4b-thinking-2507-kimi-k2-thinking-distill-gguf-free-chat-online-skywork-ai/
+16. TeichAI/Qwen3-4B-Thinking-2507-Kimi-K2-Thinking-Distill-GGUF - Hugging Face, accessed on February 1, 2026, https://huggingface.co/TeichAI/Qwen3-4B-Thinking-2507-Kimi-K2-Thinking-Distill-GGUF
+17. Kimi K2.5 | Model library - Baseten, accessed on February 1, 2026, https://www.baseten.co/library/kimi-k25/
+18. Kimi K2.5 - API, Providers, Stats - OpenRouter, accessed on February 1, 2026, https://openrouter.ai/moonshotai/kimi-k2.5

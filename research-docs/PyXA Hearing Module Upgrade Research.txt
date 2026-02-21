@@ -1,0 +1,203 @@
+﻿Architectural Specification for the PyXA Hearing Module: Integrating RealtimeSTT for Low-Latency, Multimodal Perception in Digital Operators
+1. Introduction: The Auditory Imperative in the Evolution of Digital Agency
+The trajectory of human-computer interaction (HCI) is currently undergoing a phase transition of historical significance, moving from the paradigm of direct manipulation—where users explicitly command tools via keyboards and pointers—to the era of Digital Operators. A Digital Operator is distinct from a chatbot or a virtual assistant; it is a persistent, embodied intelligence capable of perceiving the digital environment, reasoning about complex system states, and executing long-horizon workflows with a degree of autonomy that approaches human agency. Within the architectural roadmap of the PyXA framework, this evolution is codified as the transition from "convenience wrapper" to "Superagency," where the system does not merely execute scripts but perceives and reacts to the user's context in real-time.1
+While visual perception, mediated through Optical Character Recognition (OCR) and vision-language models, grounds the agent in the spatial reality of the desktop, auditory perception—the ability to "hear"—is the cornerstone of fluid, high-bandwidth interaction. The auditory channel is unique in its interruptibility and ubiquity; unlike text, which requires visual focus, or gesture, which requires physical proximity, voice allows for "barge-in" commands and asynchronous guidance. However, the current state of open-source desktop automation is characterized by a "Sensory Gap." Most agents operate in a state of deafness, relying on polling-based text inputs or post-hoc processing of audio files, creating a disjointed user experience defined by high latency and conversational friction.
+This comprehensive research report identifies and specifies RealtimeSTT as the critical technological substrate for bridging this gap in the PyXA framework.2 Unlike traditional Speech-to-Text (STT) solutions that prioritize batch accuracy at the expense of speed, RealtimeSTT is engineered specifically for the low-latency constraints of interactive voice assistants. By integrating Voice Activity Detection (VAD), wake-word activation, and GPU-accelerated transcription into a unified, event-driven pipeline, it addresses the core "Problem Identification" phase of the PyXA roadmap: the necessity for an "Ear" that listens efficiently without monopolizing the host system's resources.
+The implementation of this module is not an exercise in unbounded cloud compute; it is strictly constrained by the realities of consumer hardware. The target deployment environment—the Intel Core i5-1235U—imposes rigorous boundaries on thermal output, memory bandwidth, and core utilization.4 This processor’s hybrid architecture, featuring a limited number of Performance-cores (P-cores) alongside a cluster of Efficiency-cores (E-cores), demands a sophisticated optimization strategy. The architecture proposed herein leverages model quantization, thread pinning, and optimized inference engines like CTranslate2 to deliver state-of-the-art performance within these constraints.6 Furthermore, the linguistic diversity of the global user base, particularly the prevalence of Hinglish (Hindi-English code-switching), necessitates a move beyond standard English-only models toward specialized, fine-tuned variants capable of navigating the complex phonetics of mixed-language speech.8
+This document serves as the definitive technical blueprint for the PyXA Hearing Module. It provides an exhaustive analysis of the RealtimeSTT architecture, evaluates its performance against competitors like Sherpa-ONNX and Vosk, details the "System Ear" architecture for capturing loopback audio, and outlines the precise engineering steps required to build a hearing system that is robust, private, and perceptually instant.
+2. Problem Identification: The Latency, Context, and Resource Gap
+To understand the necessity of the proposed solution, one must first rigorously diagnose the pathologies of existing acoustic interfaces in desktop automation. The failure of current systems to provide a seamless "Digital Operator" experience can be attributed to three primary deficits: the latency of polling architectures, the lack of environmental context (system hearing), and the inefficiency of unoptimized inference on edge hardware.
+2.1 The Latency Stacking of Legacy Architectures
+Traditional implementations of speech recognition in Python-based automation often rely on a linear "record-then-transcribe" pattern. In this model, the system captures audio to a buffer until a silence threshold is met, saves this buffer to a temporary file on the disk (I/O operation), and then transmits this file to a transcription engine—often a cloud API like OpenAI Whisper or Google Speech-to-Text.10
+This architecture introduces a phenomenon known as Latency Stacking. The Total Response Time (  ) experienced by the user is the sum of discrete, sequential operations:
+  
+
+Where:
+*    is the duration of the utterance itself.
+*    is the "silence timeout" required to confirm the user has stopped speaking (typically 1.0–2.0 seconds).
+*    is the time to write the WAV file to disk.
+*    is the network upload/download latency (for cloud APIs).
+*    is the model inference time.
+For a simple 5-second command,    in a legacy system often exceeds 7 to 8 seconds. This delay destroys the cognitive illusion of a "live" assistant, forcing the user into a walkie-talkie mode of interaction that is unnatural and fatiguing.10 Furthermore, this blocking architecture prevents "barge-in" interruptions; if the user speaks while the agent is processing the previous command, the input is discarded, leading to conversational desynchronization.
+2.2 The "Deafness" to System Audio
+A true Digital Operator must inhabit the same sensory environment as the user. However, standard microphone-based implementations suffer from "System Deafness." They can hear the user, but they cannot hear the meeting occurring on Zoom, the video playing in the browser, or the synthesized speech of the agent itself. This lack of Loopback capability creates a contextual void. The agent cannot summarize a meeting it cannot hear, nor can it stop speaking when interrupted by a system alert.
+Implementing Loopback audio on modern operating systems is non-trivial. Windows separates "Render" (output) streams from "Capture" (input) streams at the kernel level, requiring specific API calls via WASAPI to bridge the gap.12 macOS is even more restrictive, providing no native mechanism for applications to capture system audio without third-party kernel extensions or virtual audio drivers like BlackHole or Audio Routing Kit (ARK).13 PyXA's current architecture lacks the "Dual-Ear" subsystem required to mix and process these streams simultaneously.
+2.3 The Computational Envelope of the Edge
+The target hardware, the Intel Core i5-1235U, defines the "Physics" of the deployment environment. This processor represents the modern "Edge"—a thin-and-light laptop chip designed for bursty web browsing, not sustained tensor operations.4
+   * Core Asymmetry: The chip features only 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores).5 A naive implementation of a continuous transcription loop using standard PyTorch would attempt to saturate the P-cores. Since these cores are also responsible for the Operating System's main thread and the user's foreground applications, this resource contention results in system-wide stutter and thermal throttling.
+   * Memory Bandwidth: With a shared Unified Memory Architecture (UMA), the CPU and the integrated Iris Xe GPU compete for the same LPDDR4x bandwidth. Loading massive unquantized models (e.g., Whisper Large-v3 in float32) saturates this bandwidth, causing cache misses and stalling execution.7
+   * Power Budget: The Thermal Design Power (TDP) of 15W means that continuous, high-intensity inference will rapidly heat the chassis, causing the firmware to downclock the CPU frequencies to protect the hardware. A "Hearing Module" must therefore be metabolically efficient, spending the majority of its time in a low-power "listening" state managed by the E-cores, engaging the high-power P-cores only when meaningful speech is detected.
+The problem, therefore, is not merely "how to add STT," but how to architect a low-latency, dual-stream, resource-aware auditory system.
+3. The Solution: RealtimeSTT Architecture Analysis
+The research unequivocally identifies RealtimeSTT as the optimal solution for the PyXA Hearing Module. RealtimeSTT is not simply a wrapper around a model; it is a sophisticated Audio Processing Pipeline designed to solve the latency and resource problems identified above. It orchestrates a tiered interaction between Voice Activity Detection (VAD), Wake Word engines, and high-performance transcription models.2
+3.1 The Tripartite Pipeline Structure
+The efficiency of RealtimeSTT stems from its "Gatekeeper" architecture, which prevents heavy compute from being wasted on silence or background noise.
+3.1.1 Stage 1: The Gatekeeper (WebRTCVAD)
+The first line of defense is WebRTCVAD. This is a lightweight, heuristic-based algorithm that runs on the CPU with negligible overhead (microseconds per frame). It acts as a crude filter, discarding absolute silence and non-speech noise. Because of its extreme efficiency, it is perfectly suited to run continuously on the Efficiency-cores (E-cores) of the i5-1235U without impacting battery life.3
+3.1.2 Stage 2: The Validator (Silero VAD)
+If WebRTCVAD detects potential speech, the audio buffer is passed to Silero VAD. This is a pre-trained deep neural network specifically designed to distinguish human speech from complex background noise (like typing, traffic, or music).15 While more computationally expensive than WebRTC, it is still lightweight enough for CPU execution. Its robustness is critical for a desktop agent, preventing the system from triggering on mechanical keyboard clatter or ambient TV noise.16 The sensitivity of this stage can be tuned (silero_sensitivity), allowing the developer to balance false positives against missed whispers.17
+3.1.3 Stage 3: The Transcriber (Faster-Whisper via CTranslate2)
+Only when Silero VAD confirms valid speech does the system engage the heavy artillery: the transcription engine. RealtimeSTT utilizes Faster-Whisper, a reimplementation of OpenAI's Whisper using CTranslate2.7
+   * CTranslate2 Mechanism: Unlike PyTorch, which is a general-purpose training and inference framework, CTranslate2 is a dedicated inference engine for Transformer models. It employs aggressive optimizations including Weight Quantization (reducing 32-bit floats to 8-bit integers) and Layer Fusion (combining multiple operations into a single kernel call).18
+   * Impact: This results in inference speeds up to 4x faster than the original OpenAI implementation while consuming 4x less RAM.6 For the i5-1235U, this is the difference between usability and failure. It allows a medium sized model to run in real-time on the CPU, whereas the standard implementation would require a dedicated GPU.
+3.2 Competitive Analysis: Why RealtimeSTT Wins
+To validate this selection, we compare RealtimeSTT against the leading open-source alternatives in the Python ecosystem.
+3.2.1 vs. Vosk (Kaldi)
+Vosk is a widely used offline STT library based on the Kaldi toolkit.
+   * Pros: It is extremely lightweight (50MB RAM footprint) and runs on very low-end hardware like the Raspberry Pi Zero.19
+   * Cons: Its architecture relies on GMM-HMM or older DNNs, which struggle significantly with accuracy in noisy environments and with complex accents compared to modern Transformers.20 Crucially for PyXA, Vosk's performance on Hinglish (code-switching) is poor compared to Whisper-based models, making it unsuitable for the target demographic.21
+3.2.2 vs. Sherpa-ONNX (Next-Gen Kaldi)
+Sherpa-ONNX is a cutting-edge streaming engine supporting "Next-gen Kaldi" architectures like Zipformer and Paraformer.22
+   * Pros: It offers ultra-low latency streaming (character-by-character output) and supports a vast array of platforms including mobile and embedded.23
+   * Cons: While powerful, its Python API is lower-level and lacks the integrated "battery-included" features of RealtimeSTT, such as built-in Wake Word management and the specific dual-VAD pipeline.24 Furthermore, benchmarks indicate that while Sherpa is fast, standard Whisper models (which are superior for generic multilingual tasks) often suffer from higher Character Error Rates (CER) when converted to Sherpa's format compared to Faster-Whisper's execution.24
+3.2.3 vs. SpeechRecognition
+SpeechRecognition is a legacy wrapper library.
+   * Cons: It is primarily designed for file-based processing or blocking microphone input. It lacks the sophisticated stream buffering, asynchronous callbacks, and VAD gating required for a fluid, interruptible agent.20
+3.3 Latency Management Strategy
+RealtimeSTT employs Accumulative Batching to solve the latency stacking problem. Instead of waiting for a sentence to complete, it processes audio chunks as they arrive.
+   * Real-time Feedback: The library triggers callbacks (on_realtime_transcription_update) with partial, unstable results (e.g., "The...", "The weath...", "The weather is...").17 This allows the PyXA UI to display text immediately, giving the user visual confirmation that the system is listening, effectively masking the processing time of the final transcription.
+   * Immediate Truncation: By using the precise end-of-speech timestamps from Silero VAD, the system submits the final audio buffer to the model immediately upon silence detection, rather than waiting for a rigid "silence timeout".2
+4. Hardware Optimization: Engineering for the i5-1235U
+Deploying a Transformer-based hearing system on the Intel Core i5-1235U requires a deep understanding of the chip's thermal and microarchitectural characteristics. The goal is to maximize performance without turning the laptop into a heater or degrading the user's foreground tasks.
+4.1 Quantization: The INT8 Imperative
+The i5-1235U supports AVX2 and DL Boost (VNNI) instructions, which are optimized for integer arithmetic.5 Running models in float32 precision is a waste of memory bandwidth and cache capacity.
+   * The Strategy: PyXA must strictly enforce INT8 quantization for the Faster-Whisper models.
+   * The Math: An INT8 model represents weights using 8-bit integers rather than 32-bit floating points. This reduces the memory footprint by approximately 75%. For a medium Whisper model (~1.5 billion parameters), the RAM usage drops from ~3GB to under 1GB.7
+   * The Benefit: On memory-constrained UMA architectures like the i5-1235U, memory bandwidth (data movement) is often the bottleneck rather than raw compute. Smaller models move faster through the memory hierarchy, resulting in a 4x speedup in inference latency compared to unquantized baselines.18
+4.2 Thread Scheduling and Core Affinity
+The hybrid architecture of Alder Lake (12th Gen Intel) introduces scheduling complexity. If the heavy inference threads of Faster-Whisper are scheduled onto the E-cores, performance will collapse. Conversely, if they monopolize the P-cores, the UI will freeze.
+   * Recommendation: Explicitly configure the cpu_threads parameter in Faster-Whisper to 2. Since the i5-1235U has 2 P-cores (4 threads with Hyper-Threading), limiting the inference engine to 2 threads ensures it utilizes the P-cores efficiently without starving the OS scheduler.25
+   * E-Core Utilization: The VAD (WebRTC/Silero) and Wake Word (OpenWakeWord) engines are throughput-oriented tasks that do not require high single-threaded performance. These should be allowed to float on the E-cores, which provide excellent performance-per-watt for background monitoring.26
+4.3 GPU vs. CPU Inference
+While the Iris Xe graphics unit is capable, the current state of software support makes CPU inference via CTranslate2 the superior choice for this specific application.
+   * The Problem: Running Whisper on Intel GPUs typically requires OpenVINO or DirectML. While supported by implementations like whisper.cpp (OpenVINO backend), the Python ecosystem integration in RealtimeSTT is centered around CTranslate2, which heavily optimizes for CPU execution using the Intel MKL (Math Kernel Library) and OneDNN libraries.27
+   * The Verdict: For the PyXA Hearing Module on the i5-1235U, optimized CPU inference (INT8) offers the most stable and low-latency path, avoiding the driver overhead and setup complexity of iGPU inference layers. The Iris Xe is best reserved for the visual rendering tasks of the PyXA avatar (Godot engine).
+5. Linguistic Localization: The Hinglish Frontier
+A significant portion of the modern digital workforce operates in a linguistic reality that standard models fail to capture: Hinglish. This code-mixed language, blending Hindi grammar with English lexicon (or vice versa), poses a severe challenge to models trained on monolingual corpora. Standard English models transcribe Hindi words as phonetic gibberish (e.g., "kya haal hai" becomes "care hall high"), while Hindi models may fail to recognize technical English terms.
+5.1 Model Selection: Oriserve and AI4Bharat
+To meet the requirement for robust Hinglish support, PyXA must deviate from the default OpenAI Whisper models.
+   * Oriserve/Whisper-Hindi2Hinglish-Swift: This model is a Parameter-Efficient Fine-Tuning (PEFT) adaptation of Whisper Small/Medium. It has been specifically trained on datasets containing code-switched conversational audio. Benchmarks indicate a ~57% performance increase (reduction in Word Error Rate) over the pretrained baseline for Hinglish datasets.8 It incorporates hallucination mitigation techniques essential for maintaining agent reliability.
+   * Shunya Labs Zero-STT: Another viable candidate, explicitly trained to handle the "language switching latency" that plagues multilingual models. It treats Hinglish as a first-class language rather than switching between "en" and "hi" modes.28
+5.2 The Conversion Pipeline
+RealtimeSTT relies on CTranslate2 models. The fine-tuned Hinglish models available on Hugging Face are typically in PyTorch (.bin or .safetensors) format. PyXA must therefore implement a Model Conversion Pipeline.
+   1. Dependency: The developer must install ct2-transformers-converter.
+   2. Execution: The conversion process optimizes the model graph and quantizes the weights.
+Bash
+ct2-transformers-converter --model Oriserve/Whisper-Hindi2Hinglish-Swift --output_dir whisper-hinglish-ct2 --quantization int8_float16
+
+The int8_float16 quantization scheme is critical here. It stores weights in INT8 for size reduction but performs activations in float16 (or float32 fallback) to preserve the subtle acoustic features necessary for distinguishing Hindi phonemes.18
+   3. Deployment: The resulting whisper-hinglish-ct2 directory is passed to the AudioToTextRecorder class. Importantly, setting the language explicitly to Hindi (language="hi") often biases the tokenizer correctly for Hinglish, even if the model handles mixed speech.29
+6. Implementation Strategy: Engineering the "System Ear"
+To transition from a passive recorder to a "System Ear," PyXA must capture two distinct audio streams simultaneously: the user's voice (Microphone) and the computer's output (Loopback).
+6.1 The Challenge of Loopback Audio
+Capturing system audio is OS-dependent and notoriously difficult due to copyright and privacy protections built into modern kernels.
+6.1.1 Windows: WASAPI Loopback via PyAudioWPatch
+On Windows, the standard PortAudio library (used by pyaudio) does not expose the Loopback stream. The solution is PyAudioWPatch, a maintained fork that enables the AUDCLNT_STREAMFLAGS_LOOPBACK flag in the Windows Audio Session API (WASAPI).30
+      * Virtual Devices: Loopback devices in WASAPI appear as input devices but represent the output stream of a rendering device. For example, if the user listens via "Speakers (Realtek Audio)," the loopback device might be named "Speakers (Realtek Audio) [Loopback]" or simply appear as a separate input index associated with the speaker's hardware ID.30
+      * Resampling: System audio typically runs at 48kHz (DVD quality). Whisper models require 16kHz. The implementation must include a real-time resampling step (using scipy.signal.resample or similar) within the audio callback to prevent pitch distortion and drift.31
+6.1.2 macOS: The Virtual Driver Necessity
+macOS CoreAudio is strictly segmented. There is no native facility for an application to "spy" on the system output.
+      * The Driver Solution: The architecture must rely on installing a virtual audio driver such as BlackHole (open-source) or Loopback by Rogue Amoeba (commercial).
+      * Aggregate Device: The user must configure an "Aggregate Device" in the Audio MIDI Setup utility. This device sends audio to both the physical speakers and the BlackHole driver. PyXA then selects the BlackHole input as its "Loopback Ear".14
+      * TCC Constraints: On macOS, capturing audio—even from a virtual device—requires the kTCCServiceMicrophone permission. PyXA must be code-signed or run from a terminal with granted accessibility/microphone rights to access the BlackHole stream.1
+6.2 The Dual-Process "Sidecar" Pattern
+A single Python process cannot reliably handle two high-bandwidth audio streams and two inference engines simultaneously due to the Global Interpreter Lock (GIL). While threading allows for concurrent I/O, the heavy CPU operations of VAD and Inference will cause the GIL to become a bottleneck, leading to dropped audio frames (crackling/glitching).
+      * Architectural Decision: PyXA must employ a Multiprocessing "Sidecar" pattern.32
+      * Process A (Main): Handles the UI, the Agent Logic, and the Microphone Input (User Voice). This ensures the user's commands are prioritized.
+      * Process B (Loopback): A dedicated background subprocess that captures system audio. It runs its own instance of AudioToTextRecorder using a smaller model (e.g., tiny or base) to minimize resource contention.
+      * Inter-Process Communication (IPC): The Loopback process streams text transcriptions back to the Main process via a multiprocessing.Queue. The Main process injects this text into the context window with a specific tag (e.g., :...), allowing the agent to "read" what the computer is "hearing" without confusing it with user commands.
+7. Next Steps: Integration Roadmap
+The transformation of PyXA's auditory system should proceed in four distinct phases.
+Phase 1: Prototype Integration (The Listener)
+      * Objective: Replace the legacy recording logic with RealtimeSTT for microphone input.
+      * Actions:
+      1. Install RealtimeSTT, PyAudioWPatch (Win), and ctranslate2.
+      2. Convert the Oriserve/Whisper-Hindi2Hinglish-Swift model to CTranslate2 INT8 format.
+      3. Refactor XAAudio.listen() to instantiate AudioToTextRecorder.
+      4. Configure VAD parameters: Set silero_sensitivity=0.4 to filter mechanical keyboard typing.33
+Phase 2: The Loopback Expansion (The System Ear)
+      * Objective: Enable system audio awareness.
+      * Actions:
+      1. Develop a device selector utility that iterates p.get_device_info_by_index() to find devices with "Loopback" in the name (Windows) or "BlackHole" (macOS).
+      2. Implement the XAEar class that spawns the secondary multiprocessing.Process for the loopback stream.
+      3. Implement the priority logic: User voice input should momentarily "duck" (reduce the volume or processing priority of) the loopback stream to ensure commands are not drowned out.
+Phase 3: Agentic Triggering (The Wake Word)
+      * Objective: Enable hands-free activation.
+      * Actions:
+      1. Train a custom "Hey PyXA" wake word model using OpenWakeWord.
+      2. The i5-1235U's E-cores are perfectly suited for running the ONNX runtime required for OpenWakeWord background monitoring.26
+      3. Bind the wake detection event to recorder.start() to transition the system from passive monitoring to active listening.
+Phase 4: Multimodal Fusion (The Context)
+      * Objective: Integrate hearing with reasoning.
+      * Actions:
+      1. Feed the real-time transcriptions into the local LLM's sliding context window.
+      2. Implement "Echoic Memory": Allow the user to ask "What did he just say?" The agent queries its short-term transcript buffer (e.g., last 60 seconds) to answer, utilizing the text captured by the Loopback Ear.
+8. Conclusion
+The integration of RealtimeSTT into the PyXA framework represents a decisive leap toward the realization of a true Digital Operator. By moving from a passive, file-based transcription model to an active, stream-based perception system, PyXA gains the ability to interact with the user and the system in real-time. The proposed architecture is rigorously optimized for the Intel Core i5-1235U, leveraging INT8 quantization, E-core offloading, and CTranslate2 efficiency to deliver high-performance AI on consumer silicon. Furthermore, the adoption of fine-tuned Hinglish models and the engineering of a Dual-Process Loopback system ensures that the agent is not only fast but also linguistically competent and contextually aware. This is not merely an upgrade; it is the genesis of a machine that truly listens.
+9. Summary Specification Table
+Feature
+	Requirement
+	Recommended Specification
+	Constraints (i5-1235U)
+	Transcription Engine
+	Low Latency, High Accuracy
+	Faster-Whisper (CTranslate2)
+	Use INT8 quantization. Limit cpu_threads=2.
+	VAD
+	Noise Robustness
+	WebRTC + Silero VAD
+	Run on E-cores to save power.
+	Wake Word
+	Low Power Monitoring
+	OpenWakeWord (ONNX)
+	Run on E-cores. Custom "Hey PyXA" model.
+	Hinglish Support
+	Code-switching handling
+	Oriserve/Hindi2Hinglish
+	Convert PyTorch model to CTranslate2.
+	System Loopback
+	Capture Output Audio
+	PyAudioWPatch (Win) / BlackHole (Mac)
+	Requires separate process (multiprocessing) to avoid GIL.
+	Memory
+	Minimal Footprint
+	< 1GB RAM
+	Quantized small/medium models fit within shared UMA.
+	Inference Hardware
+	Efficient Compute
+	CPU (AVX2)
+	Avoid iGPU for STT to leave it free for UI/Avatar.
+	Works cited
+      1. Pyxa-Research-Master.txt
+      2. RealtimeSTT | Jimmy Song, accessed on January 29, 2026, https://jimmysong.io/ai/realtime-stt/
+      3. KoljaB/RealtimeSTT: A robust, efficient, low-latency speech-to-text library with advanced voice activity detection, wake word activation and instant transcription. - GitHub, accessed on January 29, 2026, https://github.com/KoljaB/RealtimeSTT
+      4. Unpacking the Intel Core I5-1235u: Performance and Real-World Applications - Oreate AI, accessed on January 29, 2026, https://www.oreateai.com/blog/unpacking-the-intel-core-i51235u-performance-and-realworld-applications/9160c142eff68a036bfbf351b5a32621
+      5. Intel Core i5-1235U Processor - Benchmarks and Specs - NotebookCheck.net Tech, accessed on January 29, 2026, https://www.notebookcheck.net/Intel-Core-i5-1235U-Processor-Benchmarks-and-Specs.589637.0.html
+      6. Choosing between Whisper variants: faster-whisper, insanely-fast-whisper, WhisperX - Modal, accessed on January 29, 2026, https://modal.com/blog/choosing-whisper-variants
+      7. Faster Whisper transcription with CTranslate2 - GitHub, accessed on January 29, 2026, https://github.com/SYSTRAN/faster-whisper
+      8. Oriserve/Whisper-Hindi2Hinglish-Swift - Hugging Face, accessed on January 29, 2026, https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Swift
+      9. Oriserve open-sources India-focused AI speech model fine-tuned on Whisper, accessed on January 29, 2026, https://oriserve.com/blog/oriserve-open-sources-india-focused-ai-speech-model-fine-tuned-on-whisper
+      10. Real-time Speech-to-text on Raspberry Pi and Python | by Ats - Medium, accessed on January 29, 2026, https://atsss.medium.com/real-time-speech-to-text-on-raspberry-pi-and-python-4be8c347a8fc
+      11. Which is the best STT api right now for realtime transcription / translation? - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/speechrecognition/comments/13hvl8z/which_is_the_best_stt_api_right_now_for_realtime/
+      12. Loopback Recording - Win32 apps | Microsoft Learn, accessed on January 29, 2026, https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording
+      13. Details on Loopback's audio handling on MacOS 14 and higher - Rogue Amoeba Support, accessed on January 29, 2026, https://rogueamoeba.com/support/knowledgebase/?showArticle=Misc-ARK-Plugin-Audio-Capture-Details&product=Loopback
+      14. Intercepting all system level audio in Mac os - Stack Overflow, accessed on January 29, 2026, https://stackoverflow.com/questions/66483696/intercepting-all-system-level-audio-in-mac-os
+      15. Silero VAD: pre-trained enterprise-grade Voice Activity Detector - GitHub, accessed on January 29, 2026, https://github.com/snakers4/silero-vad
+      16. How do you handle background noise & VAD for real-time voice agents? - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1n5qi4l/how_do_you_handle_background_noise_vad_for/
+      17. RealtimeSTT/RealtimeSTT/audio_recorder.py at master · KoljaB/RealtimeSTT - GitHub, accessed on January 29, 2026, https://github.com/KoljaB/RealtimeSTT/blob/master/RealtimeSTT/audio_recorder.py
+      18. Converting Your Fine-Tuned Whisper Model to Faster-Whisper Using CTranslate2 - Medium, accessed on January 29, 2026, https://medium.com/@balaragavesh/converting-your-fine-tuned-whisper-model-to-faster-whisper-using-ctranslate2-b272063d3204
+      19. Realtime offline speech recognition in Python - Stack Overflow, accessed on January 29, 2026, https://stackoverflow.com/questions/51525691/realtime-offline-speech-recognition-in-python
+      20. I developed a realtime speech to text library - Python - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/Python/comments/170iwzc/i_developed_a_realtime_speech_to_text_library/
+      21. What are people using for real-time speech recognition with low latency? - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/speechtech/comments/1m78lio/what_are_people_using_for_realtime_speech/
+      22. k2-fsa/sherpa-onnx: Speech-to-text, text-to-speech, speaker diarization, speech enhancement, source separation, and VAD using next-gen Kaldi with onnxruntime without Internet connection. Support embedded systems, Android, iOS, HarmonyOS, Raspberry Pi, RISC-V, RK NPU - GitHub, accessed on January 29, 2026, https://github.com/k2-fsa/sherpa-onnx
+      23. sherpa-onnx - PyPI, accessed on January 29, 2026, https://pypi.org/project/sherpa-onnx/
+      24. sherpa-onnx produces much higher CER than faster-whisper on the same audio · Issue #2900 - GitHub, accessed on January 29, 2026, https://github.com/k2-fsa/sherpa-onnx/issues/2900
+      25. Issue #100 · SYSTRAN/faster-whisper - Multi threading - GitHub, accessed on January 29, 2026, https://github.com/SYSTRAN/faster-whisper/issues/100
+      26. OpenWakeWord ONNX Improved Google Collab Trainer : r/speechtech - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/speechtech/comments/1pfzucm/openwakeword_onnx_improved_google_collab_trainer/
+      27. whisper-ctranslate2 - PyPI, accessed on January 29, 2026, https://pypi.org/project/whisper-ctranslate2/
+      28. shunyalabs/zero-stt-hinglish - Hugging Face, accessed on January 29, 2026, https://huggingface.co/shunyalabs/zero-stt-hinglish
+      29. How to transcribe audio in Indian English · Issue #1246 · SYSTRAN/faster-whisper - GitHub, accessed on January 29, 2026, https://github.com/SYSTRAN/faster-whisper/issues/1246
+      30. PyAudioWPatch - PyPI, accessed on January 29, 2026, https://pypi.org/project/PyAudioWPatch/
+      31. Record an audio stream with WASAPI - c++ - Stack Overflow, accessed on January 29, 2026, https://stackoverflow.com/questions/64318206/record-an-audio-stream-with-wasapi
+      32. Real-time Discord STT Bot using Multiprocessing & Faster-Whisper : r/Python - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/Python/comments/1p211nn/realtime_discord_stt_bot_using_multiprocessing/
+      33. realtimestt - PyPI, accessed on January 29, 2026, https://pypi.org/project/realtimestt/

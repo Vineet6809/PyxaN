@@ -1,0 +1,311 @@
+﻿PyXA 2.0 Architectural Specification: Transitioning to High-Fidelity Anthropomorphic Presence and Celestial UI Paradigms
+1. Executive Summary: The Ontological Shift in Digital Agency
+The trajectory of the PyXA project represents a microcosm of the broader evolution in Human-Computer Interaction (HCI): a migration from command-line utilitarianism to embodied, presence-based agency. The initial operational phase of PyXA, characterized by the deployment of the "Box Cat" avatar, served as a foundational proof-of-concept for the "Digital Operator" paradigm. This zoomorphic interface successfully validated the core technical architecture—specifically the "Sidecar" rendering model and the local-first cognitive loop—while operating within the strict thermal and memory constraints of the Intel Core i5-1235U platform.1 However, as the system evolves from a passive script executor to a proactive collaborator, the semiotic limitations of the "pet" metaphor have become increasingly apparent. A cat, by its nature, implies passivity and independence; a "Guide," conversely, implies active assistance, navigational competence, and dialogue.
+This comprehensive research report delineates the architectural and aesthetic roadmap for PyXA 2.0, defined by the integration of the Paimon archetype (referencing the specific asset https://skfb.ly/oBGLK) as the primary interface. This transition necessitates a radical departure from the Newtonian "walking" physics of the legacy model, moving instead toward a "floating" kinematic system that leverages procedural animation and sine-wave oscillation to convey "aliveness" without the computational overhead of rigid-body collision detection. This kinematic shift is not merely cosmetic; it resolves critical user experience (UX) friction points regarding taskbar occlusion and z-index fighting, allowing the agent to inhabit the "air gap" above the user's workspace rather than the "floor" of the window manager.
+Concomitantly, the visual shell of the application must undergo a metamorphosis to maintain coherence with the new avatar. The utilitarian "Grey/White" interface of PyXA 1.0 is fundamentally incompatible with the vibrant, anime-styled aesthetics of the Paimon model. This report specifies the implementation of a "Celestial Glassmorphism" design language—a synthesis of Windows 11's Mica material, tinted with the specific deep azure (#2c435d) and rose gold (#ef7a35) palette derived from the character's design.2 By combining Godot 4's advanced shader capabilities for the avatar with PyQt6's native windowing features for the UI, PyXA 2.0 aims to deliver a unified, high-fidelity experience that operates efficiently within the 16GB Unified Memory Architecture (UMA) of the target hardware.
+________________
+2. Theoretical Framework: Anthropomorphism and the "Guide" Archetype
+2.1 The Semiotics of the Avatar
+The selection of an avatar is the selection of a psychological contract between the user and the software. In the domain of "Digital Operators," the avatar serves as the focal point of trust and the visual anchor for the system's "State of Mind." The legacy "Box Cat" model relied on the psychology of cuteness but lacked the semiotic indicators of competence. A cat is expected to sleep, wander, and perhaps disrupt; it is not culturally coded to manage file systems or debug Python scripts.
+The transition to the Paimon model (specifically the high-fidelity asset from Sketchfab user oBGLK) aligns PyXA with the "Guide" or "Navigator" archetype. In the source material (Genshin Impact), Paimon acts as the interface between the player and the world—managing the menu, explaining lore, and guiding the player to objectives.4 This pre-existing cultural association is invaluable. When the user sees Paimon on their desktop, the expectation is immediately set: this entity is here to help me navigate. This reduces the cognitive dissonance often associated with AI agents; the user does not need to learn the agent's role because the visual form already communicates it.
+2.2 The Kinematic Metaphor: Gravity vs. Levitation
+The "Box Cat" utilized a Grounded Kinematic Model. It required a virtual "floor" (usually the top of the taskbar) and was subject to simulated gravity. This approach, while technically robust in game engines, introduces significant friction in a desktop environment.
+* Occlusion: A walking character physically blocks the bottom 50-100 pixels of the screen, obscuring the taskbar, system tray, and status bars of maximized windows.
+* Collision Complexity: "Walking" requires the agent to detect "cliffs" (window edges) and "walls" (screen borders). On a multi-monitor setup with different DPI scalings, the "floor" often becomes disjointed, causing the agent to fall into the void or get stuck in corners.
+PyXA 2.0 adopts a Levitating Kinematic Model. Paimon flies. This decoupling from gravity allows the agent to exist in the negative space of the desktop—the empty areas in the top-right or top-left corners, or the margins between windows.
+* Freedom of Movement: The agent can move directly from point A to point B (Linear Interpolation) without pathfinding around obstacles.
+* Idle Dynamism: A character standing still often looks like a static image. A character floating is in constant motion—bobbing, drifting, rotating—even when logically "idle." This micro-movement communicates that the process is active and listening, replacing the need for a traditional "status LED".5
+________________
+3. Hardware Substrate Analysis: Engineering for the i5-1235U
+The target hardware—an Intel Core i5-1235U with 16GB of RAM—defines the "Performance Envelope" of PyXA 2.0. Understanding the specific bottlenecks of this architecture is critical for implementing a high-fidelity 3D avatar without degrading system responsiveness.
+3.1 The Integrated Graphics (Iris Xe) Constraint
+The i5-1235U relies on Intel Iris Xe graphics. Unlike a discrete NVIDIA GPU with dedicated VRAM, the Iris Xe shares the system's LPDDR4x RAM.
+* The "Zero-Sum" Memory Game: Every megabyte of RAM used by the 3D Avatar's textures is a megabyte stolen from the OS or the LLM context window. High-resolution textures are the enemy. A single uncompressed 4K texture set (Albedo, Normal, Roughness) can consume upwards of 200MB.
+* Fill Rate Limitations: The Iris Xe has a limited pixel fill rate. Extensive use of alpha blending (transparency) is expensive because it causes "overdraw"—the GPU must calculate the pixel color of the background window and the semi-transparent avatar multiple times per frame.
+* Vertex Processing: While the Iris Xe can handle reasonably high polygon counts, the vertex shader stage competes for the same Execution Units (EUs) as the pixel shader. Minimizing the vertex count is essential to leave headroom for the "Glassmorphism" blur effects of the UI.1
+3.2 Threading and the Hybrid Core Architecture
+The i5-1235U features 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores).1
+* Process Segregation: PyXA's architecture must strictly segregate tasks. The "Cognitive Core" (LLM inference) is bursty and latency-sensitive, requiring the P-cores. The "Avatar Engine" (Godot 4) provides the continuous visual loop.
+* Recommendation: The Godot process should be pinned or prioritized to the E-cores or run at a "Below Normal" process priority. The animation of a floating character (calculating sine waves and basic bone transforms) is mathematically simple and perfectly suited for the high-throughput E-cores, ensuring that the P-cores remain free for the user's foreground applications and the agent's reasoning tasks.
+________________
+4. The Avatar Asset: Analysis, Forensics, and Optimization
+The user has specified the target model: https://skfb.ly/oBGLK. Analysis of this asset and similar "Paimon" models on Sketchfab reveals a set of technical characteristics that require remediation before deployment.
+4.1 Asset Forensics
+* Origin: The model is almost certainly a rip from the Genshin Impact client or a high-fidelity MMD (MikuMikuDance) recreation.
+* Polycount: High-quality Paimon models typically range from 13,000 to 20,000 polygons.6 While manageable for a game, this is borderline "bloated" for a desktop widget that should be invisible to the system's resource monitor.
+* Material Count: These models often use disjointed materials: one for the face, one for the skin, one for the dress, one for the cape, one for the metallic gold trim, and one for the halo. Each material equals a Draw Call. In the worst case, rendering Paimon could take 10-15 draw calls per frame.
+* Texture Size: Fan uploads often include uncompressed 2K or 4K textures (PNG/TGA) to maximize visual quality on Sketchfab, disregarding VRAM optimization.9
+4.2 The "Paimon Protocol" Optimization Pipeline
+To run this asset permanently on an i5-1235U, we must implement a rigorous optimization pipeline, referred to here as the "Paimon Protocol."
+4.2.1 Geometry Decimation and Topology Cleanup
+We must reduce the vertex count without destroying the silhouette.
+* Target Budget: 8,000 - 10,000 Triangles.
+* Technique: Use Blender to perform "dissolve" operations on flat surfaces (like the cape's interior) and "decimate" operations on the hair strands.
+* Backface Culling: Remove all geometry that is permanently obscured, such as the skin underneath the dress or the interior faces of the boots. This prevents the GPU from processing vertices that will never be seen.
+* Outcome: A reduction in vertex shader load by approximately 40%.
+4.2.2 The "Single-Atlas" Mandate
+The most critical optimization for the Iris Xe is reducing Draw Calls.
+* Texture Baking: All diffuse (color) textures—Face, Body, Clothes, Cape—must be baked into a single Texture Atlas. This allows the entire character to be rendered in one single draw call (or two, if the face requires a separate shader for emotion morphs).
+* Resolution: The atlas should be 2048x2048 (2K). Given that the avatar will physically occupy roughly 300x400 pixels on a 1080p screen, a 2K texture provides more than enough texel density (texels per pixel > 1) to appear crisp, even when the user zooms in.10
+* Compression: We must utilize VRAM Compression.
+   * BC7 (BPTC): Use this format for the Albedo (Color) texture. It supports high-quality alpha channels and reduces artifacts in the gradient ramps typical of anime art styles.11
+   * BC5 (RGTC): Use this for Normal maps if they are used (though anime shaders often skip normal maps).
+   * Memory Savings: A 2K BC7 texture consumes ~4MB of VRAM. An uncompressed 2K RGBA texture consumes ~16MB. This 75% saving is crucial for the "Zero-Sum" budget.
+4.2.3 Rigging and Skeleton Simplification
+The source model likely contains a complex "skirt" and "hair" rig for physics simulation.
+* Bone Reduction: Collapse chains of 5-6 bones (e.g., in a hair strand) down to 2-3 bones. This reduces the CPU cost of calculating the skeletal transform matrices every frame.
+* SpringBone Integration: Ensure the rig is compatible with the Godot-VRM or SpringBone plugin structure, which uses a simplified physics model (Verlet integration) to simulate secondary motion (cape drag) cheaply.12
+________________
+5. The Rendering Engine: Godot 4 "Sidecar" Implementation
+PyXA utilizes a "Sidecar" architecture: the Python logic runs in one process, and the 3D rendering runs in a lightweight, borderless Godot 4 instance. This separation ensures that a heavy Python calculation (like parsing a PDF) does not freeze the avatar's animation.
+5.1 The "Genshin" Shader Architecture
+The default Godot StandardMaterial3D is designed for photorealism (PBR). It looks wrong for anime characters, making them appear plastic or oily. We must implement a custom Non-Photorealistic Rendering (NPR) shader to match the Genshin Impact art style.
+5.1.1 The Ramp Lighting Model
+Instead of a smooth gradient from light to shadow, anime shading uses discrete "bands" of color.
+* Implementation: We replace the standard Lambertian lighting calculation (N dot L) with a Ramp Lookup.
+* The Gradient Map: We create a 1D texture (the "Ramp") that transitions from the "Shadow Color" (a cool, desaturated blue/purple) to the "Lit Color" (warm, saturated).
+* The Logic: The dot product of the Normal and Light vectors determines the UV coordinate to sample on this ramp.
+   * float NdotL = dot(NORMAL, LIGHT);
+   * vec3 light_color = texture(ramp_texture, vec2(NdotL, 0.0)).rgb;
+* Result: This creates the sharp, "cel-shaded" terminator line between light and dark that characterizes the Paimon model, while allowing for "soft" shadows in specific areas if the ramp has a slight gradient.13
+5.1.2 The Artificial Rim Light
+To ensure the avatar stands out against the unpredictable background of a user's desktop (which could be a dark IDE or a bright webpage), we implement a strong Rim Light.
+* Fresnel Effect: We calculate the Fresnel term: pow(1.0 - dot(NORMAL, VIEW), rim_power).
+* Inversion: This highlights the edges of the model where the surface curves away from the camera.
+* Additivity: We add this value to the final emission color. This creates a "glowing outline" effect that mimics the ethereal nature of the character.13
+5.1.3 The Inverted Hull Outline
+The crisp black outline is a hallmark of the style.
+* Technique: The shader includes a "Second Pass."
+* Vertex Displacement: In this pass, vertices are pushed outward along their normals: VERTEX += NORMAL * outline_thickness.
+* Front-Face Culling: We render only the back faces of this expanded mesh and color them black.
+* Result: The expanded back faces appear as a black border around the original mesh.
+* Optimization Note: This doubles the vertex count. On the Iris Xe, we must keep the outline_thickness small and potentially disable this pass if the system detects high GPU load, falling back to a simpler post-process edge detection filter.13
+5.2 Kinematics: The Mathematics of Floating
+The user requirement to "remove walking physics" means abandoning CharacterBody3D and move_and_slide(). We shift to a procedural animation model using Node3D and mathematical functions.
+5.2.1 Harmonic Oscillation (The Bob)
+The idle state is defined by a gentle vertical bobbing. Using a physics engine for this is wasteful. Using a Tween or AnimationPlayer is possible, but a mathematical approach offers smoother, infinite variation.
+* The Algorithm: We drive the Y-offset using a Sine wave based on the system time.
+GDScript
+var time_accum = 0.0
+var frequency = 1.5 // Hz
+var amplitude = 0.05 // Meters
+
+func _process(delta):
+   time_accum += delta
+   position.y = base_height + sin(time_accum * frequency) * amplitude
+
+* Efficiency: This is an    operation that requires zero collision checks. It is perfectly smooth and never "jitters" like a physics body resting on a floor.14
+5.2.2 Procedural Tilt (The Sway)
+Objects that float do not stay perfectly upright when they move. They tilt.
+   * Velocity-Based Tilt: We calculate the horizontal velocity of the avatar (when it is moving to a new target).
+   * Rotation: We rotate the avatar's Z-axis slightly based on this velocity.
+   * rotation.z = lerp(rotation.z, -velocity.x * tilt_factor, delta * smoothing)
+   * Result: When Paimon moves left, her legs swing right. This "drag" effect sells the illusion that she is suspended in a fluid medium (air/magic) rather than sliding on rails.16
+5.3 Visual Effects: The Constellation Trail
+Paimon leaves a trail of sparkling stars/diamonds. This is implemented via GPUParticles3D.
+   * Texture: A custom texture atlas containing the "four-pointed star" (Primogem shape) and "sparkle" sprites.
+   * Emitter: A Sphere Shape emitter located at the character's center of mass.
+   * Simulation Space: Global Coordinates (local_coords = false). This is crucial. It ensures that when the avatar moves, the particles are "left behind" in world space, forming a trail, rather than moving with her.12
+   * Color Ramp: A GradientTexture1D that transitions from White (Alpha 1.0) -> Deep Blue (Alpha 0.8) -> Purple (Alpha 0.0). This matches the "Celestial" palette.
+   * Turbulence: Add a small amount of Turbulence to the particle process material. This makes the stars drift and swirl gently, mimicking the chaotic magic of the Genshin warp effects.17
+________________
+6. User Interface Design: Celestial Glassmorphism
+The UI must transition from a generic container to a thematic extension of the avatar. We define a new design language: Celestial Glassmorphism. This synthesizes the frosted glass aesthetics of Windows 11 with the specific color identity of the Paimon character.
+6.1 The Celestial Palette
+We derive the UI palette directly from the texture maps of the Paimon model to ensure 1:1 visual harmony.2
+Element
+	Color Name
+	Hex Code
+	Purpose
+	Window Background
+	Deep Void
+	#2c435d
+	The base tint for the glass effect. Matches Paimon's cape/stockings.
+	Input Surface
+	Night Sky
+	#1F2233
+	High-opacity background for text input areas.
+	Primary Accent
+	Rose Gold
+	#ef7a35
+	"Send" buttons, active icons. Matches Paimon's metal clips.
+	Secondary Accent
+	Lavender Mist
+	#b4a7d6
+	Borders, dividers, secondary text. Matches Paimon's scarf.
+	Text (Primary)
+	Starlight
+	#FFFFFF
+	Main chat text.
+	Text (Secondary)
+	Moon Dust
+	#9cabcb
+	Timestamps, placeholder text.
+	6.2 Designing the Glass Effect
+Standard Glassmorphism (like iOS) uses white translucency. Celestial Glassmorphism uses Dark Tinted translucency.
+6.2.1 The Mica Implementation
+We utilize the Mica material provided by the Windows DWM.
+   * Why Mica? Mica is optimized for performance. It samples the desktop wallpaper once and blurs it. It does not sample live windows behind the app (like Acrylic), saving GPU cycles on the Iris Xe.1
+   * Tinting: We apply the #2c435d color with 60-80% opacity over the Mica effect. This creates a "smoked glass" look that is legible while still feeling grounded in the desktop environment.18
+6.2.2 Border Dynamics
+To simulate the "crystal" aesthetic of Genshin UI elements:
+   * Gradient Borders: The window border is not a solid color. It is a linear gradient from White (0.5) at the top-left to Transparent at the bottom-right.
+   * Effect: This simulates a light source hitting the edge of a glass pane, giving the flat window a sense of 3D volume and "premium" finish.19
+6.3 Typography and Iconography
+   * Font Family: While Genshin uses HYWenHei, it is a Chinese font that can render English text awkwardly. We select Quicksand (Google Fonts) as the primary UI font. It is a rounded sans-serif that perfectly matches the "bubbly" personality of Paimon and the rounded corners of the UI elements.21
+   * Font Weight: Bold headers, Medium body text. The "Dark Mode" nature of the UI requires slightly heavier font weights to maintain legibility against the blurred background.
+   * Icons: We use the Fluent System Icons (filled variant) but colorize them using the Rose Gold (#ef7a35) accent. This bridges the gap between the Windows 11 native feel and the custom Paimon theme.
+________________
+7. Technical Implementation: The Update Protocol
+The following section details the specific code architecture required to implement these changes.
+7.1 The Godot 4 Avatar Scene
+The Godot project structure must be updated to support the new kinematics.
+Scene Tree Structure:
+
+
+
+
+
+
+Root (Node3D)
+├── Paimon_Model (Node3D) - Container for the mesh
+│   ├── Skeleton3D
+│   │   ├── MeshInstance3D (Body)
+│   │   ├── MeshInstance3D (Face)
+│   │   └── SpringBone (Cape/Hair Simulation)
+│   └── AnimationPlayer (For specific emotes like 'Wave')
+├── GPUParticles3D (Constellation Trail)
+├── OmniLight3D (Face Light - Parented to Camera)
+└── Camera3D (The Viewport Camera)
+
+The "Floating" Script (floating_controller.gd):
+
+
+GDScript
+
+
+
+
+extends Node3D
+
+@export var float_speed: float = 2.0
+@export var float_amplitude: float = 0.08
+@export var tilt_amount: float = 0.05
+
+var time_accum: float = 0.0
+var target_position: Vector3
+
+func _process(delta):
+   # 1. Handle Floating (Sine Wave)
+   time_accum += delta
+   var bob_offset = sin(time_accum * float_speed) * float_amplitude
+   
+   # 2. Apply position update (Interpolated for smoothness)
+   # We apply the bob_offset to the *visual* child, not the root, 
+   # to separate logic position from visual position.
+   $Paimon_Model.position.y = bob_offset
+   
+   # 3. Handle Tilt based on velocity
+   var velocity = (global_position - target_position).length()
+   var tilt = clamp(velocity * tilt_amount, -0.2, 0.2)
+   $Paimon_Model.rotation.z = lerp($Paimon_Model.rotation.z, tilt, delta * 5.0)
+
+This script replaces the complex CharacterBody3D physics logic with simple, deterministic math.14
+7.2 The PyQt6 UI Shell (main_window.py)
+The Python side must utilize qfluentwidgets to access the specific Windows APIs for Mica and styling.
+
+
+Python
+
+
+
+
+from PyQt6.QtWidgets import QWidget, QVBoxLayout
+from qfluentwidgets import (setTheme, Theme, FluentWindow, 
+                           setThemeColor, WindowEffect)
+
+class PaimonWindow(FluentWindow):
+   def __init__(self):
+       super().__init__()
+       
+       # 1. Enable Mica Effect
+       self.windowEffect = WindowEffect()
+       self.windowEffect.setMicaEffect(self.winId(), isDarkMode=True)
+       
+       # 2. Apply the "Celestial" Palette via QSS
+       # Using the hex codes derived in Section 6.1
+       self.setStyleSheet("""
+           PaimonWindow {
+               background-color: transparent; /* Let Mica show through */
+               color: white;
+           }
+           QWidget#ChatBubble {
+               background-color: rgba(31, 34, 51, 0.85); /* Cosmic Navy */
+               border: 1px solid #b4a7d6; /* Lavender Border */
+               border-radius: 20px;
+           }
+           QPushButton#SendButton {
+               background-color: #ef7a35; /* Rose Gold */
+               border-radius: 10px;
+           }
+       """)
+       
+       # 3. Font Loading
+       # Load Quicksand font for that "rounded" Genshin feel
+       QFontDatabase.addApplicationFont("assets/fonts/Quicksand-Bold.ttf")
+
+This code snippet demonstrates the direct application of the research findings: using WindowEffect for performance-friendly blur and QSS for the specific color grading.1
+________________
+8. Performance Impact & Mitigation Strategies
+Replacing a primitive box with a high-fidelity character entails a resource cost. We must quantify and mitigate this to ensure the i5-1235U remains responsive.
+8.1 Polygon Budget Analysis
+   * Old Model: ~2,000 Triangles.
+   * New Model: ~15,000 Triangles (Optimized).
+   * Impact: The Iris Xe processes millions of triangles per second. The jump from 2k to 15k is negligible for the vertex shader (roughly 0.1ms increase in frame time).
+   * Mitigation: The primary risk is not polygon count, but Draw Calls. By baking textures into a single Atlas (Section 4.2.2), we ensure the character renders in 1-2 draw calls, keeping the CPU overhead minimal.
+8.2 Animation CPU Cost
+   * Old Model: Physics Engine (RigidBody collision detection). Expensive.
+   * New Model: Sine Wave math + SpringBones.
+   * Impact: Removing the physics engine saves significant CPU cycles. However, SpringBone simulation (for the cape) is CPU-bound.
+   * Mitigation: If the "Kill Switch" or system monitor detects high CPU load (>15% for the agent), the system should automatically disable the SpringBone node, reverting the cape to static animation. This provides a graceful degradation path.
+8.3 VRAM Usage
+   * Old Model: ~50MB.
+   * New Model: ~200MB (Mesh + 2K Textures + Framebuffer).
+   * Impact: +150MB.
+   * Conclusion: With 8GB of effective available RAM, this 1.8% increase is acceptable and fits well within the "Zero-Sum" architecture.1
+________________
+9. Future Roadmap: From Avatar to "Living" Entity
+The implementation of Paimon and the Celestial UI is the foundation for a deeper level of agency.
+9.1 Procedural Emotion Mapping
+Future updates should link the LLM's "Sentiment Analysis" to the avatar's blend shapes.
+   * Input: LLM detects "Confusion" in the user's query.
+   * Action: Godot triggers the Face_Confused blend shape and slows down the floating sine wave (lower frequency), mimicking hesitation.
+9.2 Reactive Gaze Tracking
+The avatar should look at what the user is doing.
+   * Mechanism: PyXA's "Reflex Vision" (Windows Media OCR) detects the active window coordinates.1
+   * Reaction: Pass these coordinates to Godot. The Skeleton3D's "Head" bone uses a LookAt modifier to turn Paimon's face toward the active window. This creates the powerful illusion that the agent is watching the work alongside the user.
+10. Conclusion
+The transition of PyXA to Version 2.0 represents a holistic maturation of the platform. By replacing the "Box Cat" with the "Paimon" operator, we align the system's visual identity with its functional purpose: a competent, navigating guide. The shift from rigid walking physics to procedural floating kinematics solves critical UX issues regarding screen real estate and "aliveness." The adoption of the "Celestial Glassmorphism" UI ensures that this new avatar does not exist in a vacuum but is supported by a coherent, high-fidelity interface that respects the aesthetic language of its source material while adhering to the performance constraints of consumer hardware. This architecture proves that "Desktop-Native" AI can be both beautiful and efficient, bridging the gap between utility and companionship.
+Works cited
+   1. PyXA UI_UX Design Document Outline.txt
+   2. Paimon Color Palette, accessed on January 29, 2026, https://www.color-hex.com/color-palette/1012405
+   3. paonxe1 Color Palette, accessed on January 29, 2026, https://www.color-hex.com/color-palette/10509
+   4. The Cute Breakdown of Paimon - + - kreatifbeats.com, accessed on January 29, 2026, https://kreatifbeats.com/2020/11/02/the-cute-breakdown-of-paimon/
+   5. Tween vs Shader : r/godot - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/godot/comments/1q67r53/tween_vs_shader/
+   6. Paimon from Genshin Impact by X-Point | 3DOcean, accessed on January 29, 2026, https://3docean.net/item/paimon-from-genshin-impact/39124528
+   7. Sketchfab 3D Solutions & Community | PDF - Scribd, accessed on January 29, 2026, https://www.scribd.com/document/553925743/Paimon-Download-Free-3D-Model-by-Hucancode-Hucancode-987490d
+   8. Paimon From Genshin Impact - 3D Model by ilham45 - RenderHub, accessed on January 29, 2026, https://www.renderhub.com/ilham45/paimon-from-genshin-impact
+   9. (Sketchfab) Improving Viewer Performance - Sign in to Your Epic Games account, accessed on January 29, 2026, https://support.fab.com/s/article/Improving-Viewer-Performance
+   10. What are good texture sizes and poly counts to use nowadays? - Unreal Engine Forums, accessed on January 29, 2026, https://forums.unrealengine.com/t/what-are-good-texture-sizes-and-poly-counts-to-use-nowadays/22216
+   11. Godot Texture Compression Best Practices: A Guide - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/godot/comments/1h8ebkz/godot_texture_compression_best_practices_a_guide/
+   12. Create an Animated Starfield in Godot - GDQuest, accessed on January 29, 2026, https://www.gdquest.com/tutorial/godot/vfx/starfield/
+   13. Easy Toon Style in Godot - YouTube, accessed on January 29, 2026, https://www.youtube.com/watch?v=rAU7nPclNtA
+   14. [RESOLVED] Tween node mysteriously speeding up - Archive - Godot Forum, accessed on January 29, 2026, https://forum.godotengine.org/t/resolved-tween-node-mysteriously-speeding-up/5561
+   15. Is it bad practice to use wave forms for animation? (sin waves and the like) - Godot Forum, accessed on January 29, 2026, https://forum.godotengine.org/t/is-it-bad-practice-to-use-wave-forms-for-animation-sin-waves-and-the-like/49806
+   16. How can I make a scene "float" around my character? : r/godot - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/godot/comments/hji0k9/how_can_i_make_a_scene_float_around_my_character/
+   17. Particle Effects in Godot 4.0 Beta - YouTube, accessed on January 29, 2026, https://www.youtube.com/watch?v=nDfthvG3Cyo
+   18. How to Create Modern UI with Glassmorphism Effects: A Complete 2026 Guide - Medium, accessed on January 29, 2026, https://medium.com/@Kinetools/how-to-create-modern-ui-with-glassmorphism-effects-a-complete-2026-guide-2b1d71856542
+   19. Glassmorphism UI Design: A Guide To Mastering This Trend - Alpha Efficiency., accessed on January 29, 2026, https://alphaefficiency.com/glassmorphism-ui
+   20. Glassmorphism CSS Tutorial: Create Modern Frosted Glass Effects - - Exclusive Addons, accessed on January 29, 2026, https://exclusiveaddons.com/glassmorphism-css-tutorial/
+   21. Anybody know what font they're using for the UI? Genshin Impact - HoYoLAB, accessed on January 29, 2026, https://www.hoyolab.com/article/15137
+   22. Glassmorphism CSS Generator | SquarePlanet - HYPE4.Academy, accessed on January 29, 2026, https://hype4.academy/tools/glassmorphism-generator

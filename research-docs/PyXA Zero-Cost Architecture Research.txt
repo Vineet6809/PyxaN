@@ -1,0 +1,401 @@
+﻿Architecting Pyxa: A Resilient, Cost-Optimized Framework for Autonomous Digital Operators in a Post-Permissive API Economy
+1. Introduction: The Paradigm Shift to Digital Operators
+The trajectory of artificial intelligence has historically been defined by the development of sophisticated conversational agents—chatbots capable of processing natural language and generating coherent text. However, late 2025 marked a definitive inflection point where the industry began to pivot from passive conversationalists to active Digital Operators. This transition is driven by the realization that while Large Language Models (LLMs) possess high-level reasoning capabilities, they fundamentally lack agency within the operating system. They hallucinate user interface (UI) states, fail to verify the outcomes of their actions, and are prone to fragility when confronted with dynamic desktop environments.1
+The proposed system, Pyxa, represents a response to these limitations. It is not merely a wrapper around a prompt API but a persistent, self-verifying desktop intelligence designed to control a computer with the adaptability and observability of a human operator. The core philosophy of Pyxa—"The LLM is never trusted; the system is"—necessitates a rigorous architectural approach where cloud-based intelligence is grounded by local verification layers.1
+However, the economic and technical landscape supporting such agents has hardened. The era of unrestricted, high-volume free access to state-of-the-art (SOTA) models has concluded, replaced by restrictive quotas and sophisticated rate-limiting mechanisms. Simultaneously, the open-source community has fragmented, offering specialized models for Optical Character Recognition (OCR) and Text-to-Speech (TTS) that rival proprietary frontiers but lack unified deployment standards.
+This report provides an exhaustive technical analysis of the components required to construct Pyxa in this new reality. It examines the constraints of the Gemini API 2.0 Flash ecosystem as of January 2026, evaluates "zero-cost" access strategies for DeepSeek-OCR2 and VoxCPM via Hugging Face Spaces, and details the Pythonic design patterns and Windows-native engineering required to orchestrate these disparate resources into a cohesive, resilient, and autonomous system.
+________________
+2. The New Economics of Cloud Intelligence: Gemini API 2.0 Flash
+The foundational cognitive engine for a cost-optimized Digital Operator is the Gemini API, specifically the Flash tier, which balances latency and reasoning capability. However, the viability of this model for autonomous agents heavily depends on navigating the complex and often opaque rate-limiting policies enforced by Google.
+2.1 The Great Quota Contraction of December 2025
+For much of 2024 and 2025, developers enjoyed a "permissive era" where free tiers allowed for thousands of requests per day, facilitating continuous testing and agentic loops. This period effectively ended in December 2025. Data from developer communities and official changelogs indicates a draconian reduction in free tier quotas, specifically for the "Pro" and "Flash" model families.
+Reports confirm that the free usage limits for models like Gemini 2.5 Flash and Gemini 2.0 Flash were slashed by 50-80%.2 While documentation occasionally lags, the operational reality for developers in January 2026 involves a strict enforcement of "Requests Per Day" (RPD) caps that can trigger 429 Resource Exhausted errors after as few as 20 to 50 requests for certain account types, despite theoretical limits being higher.3 This shift necessitates a move from naive API consumption to strategic resource management.
+2.2 Analysis of January 2026 Rate Limits
+The current rate limits are stratified not just by model capability but by the billing status of the associated Google Cloud Platform (GCP) project. A critical realization for Pyxa's architecture is that limits are enforced per project, not per API key.5 This distinction is the linchpin of any rotation strategy.
+2.2.1 Tier Definitions
+The ecosystem is divided into three primary tiers:
+1. Free Tier: Accessible to users in eligible countries without a billing account (though recent changes often require billing linkage to unlock any quota). Data submitted here is used to train Google's models.7
+2. Pay-as-you-go (Tier 1): Unlocks higher rate limits for a fee. Requires a linked billing account. Data is generally not used for training.
+3. Enterprise (Tier 2/3): Negotiated quotas for high-volume commercial applications.
+2.2.2 Model-Specific Limits (Free Tier)
+The following table synthesizes the consensus on limits for the relevant models as of early 2026.2
+Feature
+	Gemini 2.0 Flash
+	Gemini 2.5 Flash
+	Gemini 2.5 Flash-Lite
+	Requests Per Minute (RPM)
+	15
+	10
+	15 - 30
+	Tokens Per Minute (TPM)
+	1,000,000
+	250,000
+	1,000,000
+	Requests Per Day (RPD)
+	~1,500 (Legacy) -> 200-500 (Actual)
+	~250 (Legacy) -> 50 (Actual)
+	~1,000 (Highest Availability)
+	Input Price (Paid)
+	$0.10 / 1M tokens
+	$0.075 / 1M tokens
+	$0.075 / 1M tokens
+	Output Price (Paid)
+	$0.40 / 1M tokens
+	$0.30 / 1M tokens
+	$0.30 / 1M tokens
+	Critical Insight: While the RPM limits (10-15) seem manageable for a single user, the RPD limits are the true bottleneck for an autonomous agent like Pyxa. An agent operating for 8 hours, taking a screenshot every minute, would consume 480 requests—potentially exhausting the daily quota of Gemini 2.0 Flash in a single session. This underscores the necessity of Gemini 2.5 Flash-Lite for routine perception tasks (e.g., "Has the screen changed?") and reserving Gemini 2.0 Flash for complex reasoning (e.g., "Extract the invoice details and map them to the JSON schema").
+2.3 The "Billing Linkage" Requirement
+A subtle but catastrophic failure mode identified in recent developer discussions is the "Limit 0" error. New GCP projects, or projects without a linked billing account, may report a quota of 0 for generate_content_free_tier_requests, triggering immediate 429 errors.9
+Implication for Pyxa: The initialization routine for the API Key Manager must explicitly check for this condition. It is no longer sufficient to generate an API key; the underlying project must be in a "valid" state, often requiring the addition of a credit card to the Google Cloud Console to "activate" the free tier, even if no charges are incurred. This adds a layer of friction to creating ephemeral projects for key rotation.
+________________
+3. Designing a Robust API Key Rotation System
+To circumvent the RPD bottleneck, Pyxa must implement a Multi-Project Key Rotation Strategy. Since quotas are tied to the GCP Project, the agent must orchestrate keys from multiple distinct projects. This requires a sophisticated Python design pattern that handles concurrency, rate tracking, and graceful exhaustion.
+3.1 Architectural Principles
+The Key Rotation Manager must adhere to the Singleton Pattern to ensure that all disparate threads of the agent (e.g., the vision thread, the planning thread, the code execution thread) share a unified view of the quota state. A lack of synchronization would lead to race conditions where multiple threads attempt to use a near-exhausted key, resulting in cascading failures.10
+Additionally, the system must implement the Circuit Breaker Pattern. If a specific project key persistently returns errors (indicating account suspension or misconfiguration), it must be removed from the pool to prevent it from poisoning the rotation logic.
+3.2 The KeyRotationManager Implementation
+The following Python design implements a thread-safe, round-robin rotation strategy with token bucket tracking. It treats API keys as resources with distinct RPM and RPD lifecycle states.
+
+
+Python
+
+
+
+
+import threading
+import time
+import logging
+from collections import deque
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+# Constants for Rate Limiting based on January 2026 data
+DEFAULT_RPM_LIMIT = 15
+DEFAULT_RPD_LIMIT = 500
+COOLDOWN_SECONDS = 60  # Time to wait before retrying a 429'd key for RPM
+
+@dataclass
+class APIKeyResource:
+   """
+   Represents a single API key and its associated consumption state.
+   """
+   api_key: str
+   project_id: str
+   rpm_limit: int = DEFAULT_RPM_LIMIT
+   rpd_limit: int = DEFAULT_RPD_LIMIT
+   
+   # State tracking
+   _requests_this_minute: int = 0
+   _requests_today: int = 0
+   _last_minute_reset: float = field(default_factory=time.time)
+   _last_day_reset: float = field(default_factory=time.time)
+   _is_active: bool = True
+   _lock: threading.Lock = field(default_factory=threading.Lock)
+
+   def is_available(self) -> bool:
+       """Checks if the key has remaining quota for both minute and day windows."""
+       with self._lock:
+           self._update_windows()
+           if not self._is_active:
+               return False
+           return (self._requests_this_minute < self.rpm_limit and 
+                   self._requests_today < self.rpd_limit)
+
+   def consume(self):
+       """Increments usage counters. Should be called just before making a request."""
+       with self._lock:
+           self._update_windows()
+           self._requests_this_minute += 1
+           self._requests_today += 1
+
+   def _update_windows(self):
+       """Resets counters if the time window has passed."""
+       now = time.time()
+       # Reset RPM window
+       if now - self._last_minute_reset > 60:
+           self._requests_this_minute = 0
+           self._last_minute_reset = now
+       
+       # Reset RPD window (simplified 24h rolling, ideal implementation aligns with UTC midnight)
+       if now - self._last_day_reset > 86400:
+           self._requests_today = 0
+           self._last_day_reset = now
+
+   def disable(self):
+       with self._lock:
+           self._is_active = False
+
+class KeyRotationManager:
+   """
+   Singleton manager for orchestrating API key usage across multiple providers.
+   """
+   _instance = None
+   _lock = threading.Lock()
+
+   def __new__(cls, *args, **kwargs):
+       with cls._lock:
+           if cls._instance is None:
+               cls._instance = super(KeyRotationManager, cls).__new__(cls)
+               # Initialize the key pool
+               cls._instance._keys = deque()
+               cls._instance._logger = logging.getLogger("Pyxa.KeyManager")
+           return cls._instance
+
+   def register_keys(self, keys: List[dict]):
+       """
+       Registers a list of keys.
+       Format: [{'key': 'AIza...', 'project_id': 'proj-1'},...]
+       """
+       with self._lock:
+           for k in keys:
+               self._keys.append(APIKeyResource(
+                   api_key=k['key'],
+                   project_id=k.get('project_id', 'unknown')
+               ))
+           self._logger.info(f"Registered {len(keys)} API keys.")
+
+   def get_key(self) -> str:
+       """
+       Retrieves the next available API key using a Round-Robin strategy.
+       If the current head of the queue is exhausted, it rotates until a valid key is found.
+       Raises specific exceptions if all keys are exhausted.
+       """
+       # We iterate through the deque at most once to find a key
+       attempts = 0
+       total_keys = len(self._keys)
+       
+       if total_keys == 0:
+           raise RuntimeError("No API keys registered.")
+
+       while attempts < total_keys:
+           # Peek at the key at the front of the queue
+           current_key_resource = self._keys
+           
+           if current_key_resource.is_available():
+               # Rotate the key to the back of the queue (Round Robin)
+               # This ensures even distribution of load across projects
+               with self._lock:
+                   self._keys.rotate(-1)
+               
+               # Mark as consumed
+               current_key_resource.consume()
+               return current_key_resource.api_key
+           else:
+               # If key is exhausted, rotate it to the back and check the next one
+               with self._lock:
+                   self._keys.rotate(-1)
+               attempts += 1
+       
+       # If we exit the loop, all keys are currently rate limited
+       raise ResourceWarning("All API keys are currently rate-limited. Initiate Backoff.")
+
+   def report_429(self, api_key: str):
+       """
+       Callback to report a 429 error from the API.
+       This forces the key to exhaust its minute quota immediately.
+       """
+       with self._lock:
+           for resource in self._keys:
+               if resource.api_key == api_key:
+                   # Artificially fill the bucket to prevent usage until reset
+                   with resource._lock:
+                       resource._requests_this_minute = resource.rpm_limit + 1
+                   self._logger.warning(f"Key from project {resource.project_id} hit 429. Cooling down.")
+                   break
+
+3.3 Strategies for Handling 429 Resource Exhausted
+The KeyRotationManager handles the selection of keys, but the execution logic must handle the inevitable 429 errors. The 429 RESOURCE_EXHAUSTED status code indicates that the quota for the project has been exceeded.
+The "Stack + Rotate + Monitor" Pattern 11: Instead of simple retries, Pyxa should employ a decorated execution pattern.
+1. Interceptor: A Python decorator wraps the API call.
+2. Detection: It catches google.api_core.exceptions.ResourceExhausted.
+3. Reporting: It calls KeyRotationManager.report_429(current_key), which effectively removes that key from the pool for the remainder of the minute window.
+4. Rotation: It immediately requests a new key from the manager.
+5. Backoff: If the manager raises a ResourceWarning (all keys exhausted), the decorator implements a Truncated Exponential Backoff strategy, sleeping for    seconds before retrying.12 This prevents the agent from hammering the API and getting the IP address banned.
+________________
+4. Visual Perception: DeepSeek-OCR2 and Zero-Cost Infrastructure
+For a desktop agent, the ability to read the screen is paramount. Traditional OCR tools like Tesseract struggle with the complex, non-linear layouts of modern UIs and web pages. DeepSeek-OCR2 has emerged as a superior alternative, utilizing a "Visual Causal Flow" architecture that understands the logical structure of a document rather than just the pixel positions.14
+4.1 DeepSeek-OCR2 Architecture and Advantages
+DeepSeek-OCR2 (3B parameters) represents a shift from "detection + recognition" pipelines to end-to-end vision-language modeling.
+   * Visual Causal Flow: The model predicts the next visual token based on the semantic context of the previous tokens, allowing it to navigate multi-column layouts and tables naturally.16
+   * Benchmarks: It consistently outperforms proprietary models like GPT-4o in pure OCR tasks, particularly in maintaining markdown formatting and handling dense information.17
+   * Cost Efficiency: For Pyxa, using a 3B parameter model is significantly cheaper (in terms of compute) than utilizing a massive multimodal model for simple text extraction tasks.
+4.2 Free Hosting Strategies: The Hugging Face Spaces Hack
+DeepSeek-OCR2 is an open-weights model, meaning it is not provided as a free SaaS API by DeepSeek itself. To access it without local GPU costs, Pyxa can leverage Hugging Face Spaces.
+4.2.1 The gradio_client Bridge
+Many developers host demos of DeepSeek-OCR2 on Hugging Face Spaces using the Gradio framework. The gradio_client Python library allows Pyxa to interact with these web UIs programmatically, treating them as API endpoints.18
+Target Spaces:
+Research identifies specific spaces hosting this model:
+   * deepseek-ai/DeepSeek-OCR-2 (Official, often overloaded)
+   * merterbak/DeepSeek-OCR-Demo 14
+   * prithivMLmods/DeepSeek-OCR-2-Demo 14
+Implementation Pattern:
+
+
+Python
+
+
+
+
+from gradio_client import Client, handle_file
+
+def ocr_screen_segment(image_path: str):
+   try:
+       # Connect to the public space
+       client = Client("merterbak/DeepSeek-OCR-Demo")
+       
+       # The specific API endpoint /predict usually takes the image handle
+       result = client.predict(
+           image=handle_file(image_path),
+           api_name="/predict" 
+       )
+       return result
+   except Exception as e:
+       # Fallback logic is crucial here
+       print(f"Space failed: {e}")
+       return None
+
+4.2.2 The ZeroGPU Quota Constraint
+A critical limitation discovered in the research is the ZeroGPU quota system. Spaces running on the "ZeroGPU" tier (which provides free A100 acceleration) enforce dynamic rate limits based on the user's Hugging Face token.
+   * Unauthenticated: Extremely limited (~180 seconds of compute).20
+   * Authenticated (Free): ~300 seconds of compute.
+   * Authenticated (Pro): ~1500 seconds.
+Mitigation: Pyxa must rotate between multiple Spaces (the "Space Hopping" pattern) or fall back to a local model when the ZeroGPU quota is exhausted. Relying on a single public space for a persistent agent will result in QueueError or quota timeouts.21
+4.2.3 Ephemeral Cloud: The Colab/Ngrok Strategy
+A more reliable "free" method is to create a personal API endpoint using Google Colab.
+   1. Host: Pyxa spins up a Colab notebook that installs vllm and loads DeepSeek-OCR2.16
+   2. Tunnel: The notebook uses pyngrok to expose the local vllm server to the internet.24
+   3. Consume: Pyxa sends screenshots to the ephemeral ngrok URL.
+This effectively grants the agent a dedicated T4 GPU for 12-hour sessions, free of charge, completely bypassing shared queue limitations.
+________________
+5. Acoustic Intelligence: VoxCPM and Voice Synthesis
+For voice interaction, Pyxa requires a TTS engine that supports "Hinglish" (mixed Hindi-English) and expressive prosody. VoxCPM fits this requirement uniquely due to its tokenizer-free architecture.
+5.1 VoxCPM: Tokenizer-Free Prosody
+Unlike traditional TTS which converts text to phonemes, VoxCPM operates in a continuous space, predicting raw acoustic features from semantic tokens.26 This allows it to capture:
+      * Cross-Lingual Fluidity: It handles code-switching (e.g., Hinglish) naturally because it models speech as a continuous flow rather than discrete language-specific phonemes.
+      * Voice Cloning: It supports zero-shot cloning with short reference audio.27
+5.2 Access Strategies
+Similar to DeepSeek-OCR2, VoxCPM is available on Hugging Face Spaces (e.g., akhaliq/VoxCPM-0.5B).28 The gradio_client can be used to send text and receive .wav files.
+Local Fallback: Kokoro-82M Given the heavy compute requirements of VoxCPM, it may be slow on free-tier Spaces. Kokoro-82M is identified as a superior local fallback. With only 82 million parameters, it produces high-quality speech and can run locally on the CPU of the host machine, ensuring the agent has a voice even when internet connectivity or cloud quotas are degraded.29
+________________
+6. Desktop Sovereignty: Windows Engineering for Verification
+The defining feature of Pyxa is its integration with the Windows operating system. It must observe the screen without lag, execute code safely, and manage processes reliably.
+6.1 Zero-Copy Screen Capture via winsdk
+Taking a screenshot using PIL.ImageGrab involves copying data from GPU to CPU memory, which incurs significant latency. For an agent observing 60fps or high-frequency updates, Zero-Copy capture is required.
+The winsdk Approach: Using the winsdk (Windows SDK projections for Python) package, Pyxa can interface with the Windows.Graphics.Capture API.31
+      1. Frame Pool: Create a Direct3D11CaptureFramePool.
+      2. Surface Access: Capture the frame as a Direct3D11Surface.
+      3. Memory Mapping: Instead of saving to disk, map the surface directly to a memory buffer using SoftwareBitmap.create_copy_from_surface_async.
+      4. NumPy View: Create a NumPy array view directly on this buffer. This allows OpenCV to process the image data without an expensive memory copy operation.31
+This "Zero-Copy" pipeline reduces latency from ~50ms (PIL) to <5ms (DXGI), enabling real-time perception.
+6.2 Safe Execution: Windows Sandbox Automation
+Pyxa must execute code generated by the LLM (e.g., "Write a script to organize my downloads"). Executing this directly on the host is dangerous. Windows Sandbox offers an ephemeral, isolated environment.
+The .wsb Configuration Hack: Windows Sandbox can be configured via XML files (.wsb).33
+      * Mapped Folders: Pyxa writes the generated code to a host folder (e.g., C:\Pyxa\Staging). This folder is mapped into the sandbox at C:\Users\WDAGUtilityAccount\Desktop\Scripts with read-only permissions.
+      * Logon Command: The .wsb file includes a <LogonCommand> that immediately triggers the script execution upon boot: python.exe C:\...\script.py.
+
+
+XML
+
+
+
+
+<Configuration>
+ <MappedFolders>
+   <MappedFolder>
+     <HostFolder>C:\Pyxa\Staging</HostFolder>
+     <SandboxFolder>C:\Scripts</SandboxFolder>
+     <ReadOnly>true</ReadOnly>
+   </MappedFolder>
+ </MappedFolders>
+ <LogonCommand>
+   <Command>python C:\Scripts\generated_task.py</Command>
+ </LogonCommand>
+</Configuration>
+
+Pyxa launches this .wsb file using subprocess.Popen. The sandbox spins up (using the host's kernel, so it's fast), runs the script, and vanishes.
+6.3 Resilient Process Management: Job Objects
+When Pyxa launches a tool (e.g., a browser for testing), it must ensure that if the tool crashes or hangs, it can be terminated cleanly. Windows Process IDs (PIDs) are unreliable because processes can spawn children that become detached "zombies" if the parent dies.
+The Solution: Job Objects A Job Object allows managing a group of processes as a unit. If the Job is closed, all associated processes are terminated by the OS kernel.34
+Python ctypes Implementation:
+      1. Create Job: kernel32.CreateJobObjectW(None, None)
+      2. Set Limits: Use SetInformationJobObject to set JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE (0x2000). This guarantees that if the Pyxa agent crashes, all its spawned tools die instantly.
+      3. Assign Process: When launching a subprocess, pass its handle to AssignProcessToJobObject.35
+
+
+Python
+
+
+
+
+import ctypes
+from ctypes import wintypes
+
+# Define constants and structures
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+JobObjectExtendedLimitInformation = 9
+
+class JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+   _fields_ =
+
+# Logic to create job and assign process
+job_handle = ctypes.windll.kernel32.CreateJobObjectW(None, None)
+# Configure job to kill processes on close
+info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+ctypes.windll.kernel32.SetInformationJobObject(
+   job_handle,
+   JobObjectExtendedLimitInformation,
+   ctypes.byref(info),
+   ctypes.sizeof(info)
+)
+# Assign the subprocess handle
+ctypes.windll.kernel32.AssignProcessToJobObject(job_handle, subprocess_handle)
+
+This pattern ensures the "Digital Operator" maintains rigorous hygiene over the operating system's resources.
+________________
+7. Synthesis: The Execution Flow
+The integration of these components results in a specific execution flow for Pyxa:
+      1. Observe: The WinSDK module captures the screen (Zero-Copy). Windows.Media.Ocr (local) performs a quick scan to detect text changes.
+      2. Classify: Gemini 2.5 Flash-Lite (using the Key Rotation Manager) analyzes the screen hash and user input to decide if a complex action is needed.
+      3. Plan: If complex reasoning is required, Gemini 2.0 Flash (rotated key) or DeepSeek-OCR2 (via ngrok/Space) parses the document structure.
+      4. Act: Pyxa generates a Python script to perform the action.
+      5. Verify: The script is executed inside Windows Sandbox via a .wsb config. The result is verified against the expected state.
+      6. Speak: VoxCPM (via Space) or Kokoro (local) vocalizes the result to the user.
+This architecture satisfies the requirement for a robust, free-tier compatible, and verifiable desktop agent, leveraging the strengths of 2026's fragmented AI ecosystem.
+Works cited
+      1. Alright — let me ground everything,.txt
+      2. Gemini API Free Tier Rate Limits: Complete Guide for 2026, accessed on January 28, 2026, https://www.aifreeapi.com/en/posts/gemini-api-free-tier-rate-limits
+      3. Do they really think we wouldn't notice a 92% free tier quota? - Gemini API, accessed on January 28, 2026, https://discuss.ai.google.dev/t/do-they-really-think-we-wouldnt-notice-a-92-free-tier-quota/111262
+      4. Google reduces API rate limits for free tier. : r/GeminiAI - Reddit, accessed on January 28, 2026, https://www.reddit.com/r/GeminiAI/comments/1pg4et5/google_reduces_api_rate_limits_for_free_tier/
+      5. Rate limits | Gemini API - Google AI for Developers, accessed on January 28, 2026, https://ai.google.dev/gemini-api/docs/rate-limits
+      6. Are the Gemini API limits per project/account or per key? - Google AI Developers Forum, accessed on January 28, 2026, https://discuss.ai.google.dev/t/are-the-gemini-api-limits-per-project-account-or-per-key/92758
+      7. Gemini Developer API pricing, accessed on January 28, 2026, https://ai.google.dev/gemini-api/docs/pricing
+      8. Rate limits - Google Gemini API, accessed on January 28, 2026, https://gemini-api.apidog.io/doc-965865
+      9. ResourceExhausted: 429 with "limit: 0" on Gemini API Free Tier (LangChain) even after new project, accessed on January 28, 2026, https://stackoverflow.com/questions/79840266/resourceexhausted-429-with-limit-0-on-gemini-api-free-tier-langchain-even
+      10. A repository showcasing Python design patterns specifically adapted for building robust and efficient AI workflows. - GitHub, accessed on January 28, 2026, https://github.com/arunpshankar/Python-Design-Patterns-for-AI
+      11. Bypassing Gemini API Rate Limits with Smart Key Rotation in Next.js | by Entekume jeffrey, accessed on January 28, 2026, https://medium.com/@entekumejeffrey/bypassing-gemini-api-rate-limits-with-smart-key-rotation-in-next-js-8acdee9f9550
+      12. How To Implement API Rate Limiting and Avoid 429 Too Many Requests - Geoapify, accessed on January 28, 2026, https://www.geoapify.com/how-to-avoid-429-too-many-requests-with-api-rate-limiting/
+      13. Learn how to handle 429 resource exhaustion errors in your LLMs | Google Cloud Blog, accessed on January 28, 2026, https://cloud.google.com/blog/products/ai-machine-learning/learn-how-to-handle-429-resource-exhaustion-errors-in-your-llms
+      14. deepseek-ai/DeepSeek-OCR-2 - Hugging Face, accessed on January 28, 2026, https://huggingface.co/deepseek-ai/DeepSeek-OCR-2
+      15. DeepSeek-OCR 2: A Deep Dive into the Future of Document AI - Skywork.ai, accessed on January 28, 2026, https://skywork.ai/skypage/en/deepseek-ocr-document-ai/2016342792772972544
+      16. DeepSeek OCR 2: Complete Guide to Running & Fine-tuning in 2026 - DEV Community, accessed on January 28, 2026, https://dev.to/czmilo/deepseek-ocr-2-complete-guide-to-running-fine-tuning-in-2026-3odb
+      17. DeepSeek OCR vs Gemini 2.5 Flash - OCR Model Comparison | OCR Arena, accessed on January 28, 2026, https://www.ocrarena.ai/compare/deepseek-ocr/gemini-2-5-flash
+      18. Subject: Issue with Gradio API Client – Deepseek-Janus-Pro-7B Hanging or Returning "Not Found" - Hugging Face, accessed on January 28, 2026, https://huggingface.co/deepseek-ai/Janus-Pro-7B/discussions/168
+      19. Using Hugging Face Integrations - Gradio, accessed on January 28, 2026, https://www.gradio.app/guides/using-hugging-face-integrations
+      20. Use authentication in huggingface Gradio API!(hosting on ZeroGPU) - Spaces, accessed on January 28, 2026, https://discuss.huggingface.co/t/use-authentication-in-huggingface-gradio-api-hosting-on-zerogpu/115565
+      21. Using ZeroGPU Spaces with the Clients - Gradio Python Client - Class Docs, accessed on January 28, 2026, https://www.gradio.app/docs/python-client/using-zero-gpu-spaces
+      22. Let Python client be able to duplicate a Space easily and make it private #3804 - GitHub, accessed on January 28, 2026, https://github.com/gradio-app/gradio/issues/3804
+      23. Deploy DeepSeek-VL2 on Google Colab & Kaggle (Step-by-Step Guide) - Medium, accessed on January 28, 2026, https://medium.com/@phule9225/deploy-deepseek-vl2-on-google-colab-kaggle-step-by-step-guide-ee7eb5696ca6
+      24. Use ngrok with secret key on Google Colab - DEV Community, accessed on January 28, 2026, https://dev.to/0xkoji/use-ngrok-with-secret-key-on-google-colab-47l0
+      25. Fast and secure ingress to remote AIs with ngrok, Deepseek, and Ollama, accessed on January 28, 2026, https://ngrok.com/blog/unlock-remote-ai-power-with-ngrok-a-game-changer-for-developers
+      26. openbmb/VoxCPM-0.5B - Hugging Face, accessed on January 28, 2026, https://huggingface.co/openbmb/VoxCPM-0.5B
+      27. VoxCPM 1.5: Tokenizer-Free TTS with Voice Cloning | by Mehul Gupta - Medium, accessed on January 28, 2026, https://medium.com/data-science-in-your-pocket/voxcpm-1-5-tokenizer-free-tts-with-voice-cloning-c63059b85882
+      28. VoxCPM 0.5B - a Hugging Face Space by akhaliq, accessed on January 28, 2026, https://huggingface.co/spaces/akhaliq/VoxCPM-0.5B
+      29. Kokoro-82M: The best TTS model in just 82 Million parameters | by Mehul Gupta - Medium, accessed on January 28, 2026, https://medium.com/data-science-in-your-pocket/kokoro-82m-the-best-tts-model-in-just-82-million-parameters-512b4ba4f94c
+      30. eel-brah/kokorodoki: Natural-sounding Text-to-Speech App that fits anywhere. Fast, Real-Time and flexible. - GitHub, accessed on January 28, 2026, https://github.com/eel-brah/kokorodoki
+      31. py-windows-graphics-capture/screenshot.py at master - GitHub, accessed on January 28, 2026, https://github.com/dongliushi/py-windows-graphics-capture/blob/master/screenshot.py
+      32. Use Python to save screen shots in array - Stack Overflow, accessed on January 28, 2026, https://stackoverflow.com/questions/45340587/use-python-to-save-screen-shots-in-array
+      33. Use and configure Windows Sandbox | Microsoft Learn, accessed on January 28, 2026, https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file
+      34. Job Objects - Win32 apps - Microsoft Learn, accessed on January 28, 2026, https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+      35. python - subprocess: deleting child processes in Windows - Stack Overflow, accessed on January 28, 2026, https://stackoverflow.com/questions/1230669/subprocess-deleting-child-processes-in-windows
+      36. Forcibly kill a process and children from python on Windows - GitHub Gist, accessed on January 28, 2026, https://gist.github.com/edbordin/8849c4d8b3e020fd53c965e2f57a88c6

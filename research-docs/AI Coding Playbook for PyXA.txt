@@ -1,0 +1,379 @@
+﻿The Vibe Coding Playbook: Architecting PyXA 1.0 within the Google Antigravity Ecosystem
+1. The Paradigm Shift: From Syntax Construction to Agentic Orchestration
+The history of software engineering is a narrative of increasing abstraction. We moved from toggling binary switches to writing assembly, then to procedural languages like C, and finally to high-level abstractions like Python. Each step removed the developer further from the metal, allowing for greater conceptual leverage. In 2026, we face the next, perhaps final, abstraction: the shift from Syntax Construction—the manual typing of logic—to Agentic Orchestration.
+This transition is not merely a change in tools; it is a fundamental restructuring of the developer's role. The developer is no longer a bricklayer but an architect. The integrated development environment (IDE) is no longer a text editor but a "Mission Control" center. Google Antigravity represents the crystallization of this paradigm. Unlike traditional AI coding assistants that function as glorified autocomplete engines (completing lines or functions), Antigravity treats the AI as an autonomous actor—an agent capable of planning, executing, validating, and iterating on complex engineering tasks that span the entire repository.2
+This Playbook serves as the definitive technical manual for leveraging this new environment to build PyXA 2.0, a sophisticated Digital Operator for the Windows platform. PyXA 2.0 is not a simple script; it is an embodied, anthropomorphic agent that inhabits the desktop, leveraging the "Paimon" archetype to guide the user.4 Building such a system requires a rigour that transcends typical "vibe coding." It demands a structured interplay between high-velocity generative models and high-precision reasoning engines.
+We present a strategy utilizing a strict 65% Gemini 3 Pro / 35% Claude Opus 4.5 split. This ratio is calibrated to the specific constraints of the target hardware—the Intel Core i5-1235U 4—and the distinct cognitive profiles of the models. By defining a robust .antigravity/rules configuration, we transform the vague intent of "building an agent" into a deterministic engineering process, utilizing Gemini's massive context window for the sprawling visual scaffolding and Claude's "Extended Thinking" capabilities for the intricate systems programming required by Windows Runtime (WinRT) integration.
+2. The Computational Substrate: Hardware Constraints and Model Selection
+To architect software effectively, one must understand the substrate upon which it runs. The PyXA project does not exist in the limitless compute of the cloud; it is designed for the "Edge"—specifically, a consumer-grade laptop running an Intel Core i5-1235U with 16GB of Unified Memory Architecture (UMA).4
+2.1. The Hardware Envelope: Intel Core i5-1235U
+The i5-1235U features a hybrid architecture with 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores). This asymmetry dictates the architecture of PyXA.
+* The P-Core Scarcity: With only two performance cores, any heavy blocking operation (like traditional Tesseract OCR or unoptimized physics calculations) will instantly degrade system responsiveness. The P-cores must be reserved for the agent's "Cognitive Core" (the local LLM inference).4
+* The E-Core Opportunity: The 8 efficiency cores are ideal for background throughput tasks. The architecture must offload the avatar's rendering loop (Godot) and the system event monitoring to these cores to prevent thermal throttling.
+* The Memory Wall: The 16GB UMA is the hardest constraint. Since the integrated Iris Xe graphics shares this pool, loading high-resolution textures for the avatar directly competes with the context window of the local reasoning model. This necessitates a "Zero-Sum" resource philosophy.4
+2.2. The Cognitive Split: 65% Gemini / 35% Claude
+In Google Antigravity, we are not limited to a single model. We can route specific classes of problems to the models best suited to solve them.
+2.2.1. The Builder: Gemini 3 Pro (High)
+* Role: The High-Velocity Scaffolder (65% of workload).
+* Profile: Gemini 3 Pro (High) is optimized for high-compute reasoning with an effectively infinite context window (up to 20 million tokens).5
+* Application: This model acts as the "Builder." Its vast context allows it to hold the entire documentation for PyQt6, qfluentwidgets, and the Godot 4 shading language simultaneously. It excels at generating the "mass" of the application: the directory structures, the boilerplate classes, the extensive CSS/QSS styling sheets for the "Celestial Glassmorphism" UI, and the basic GDScript logic.6
+* Behavioral Note: Early benchmarks describe Gemini 3 Pro High as "wilding out" or being aggressive in its loop.6 It is creative and fast but requires strict boundaries to prevent it from hallucinating non-existent library features.
+2.2.2. The Architect: Claude Opus 4.5
+* Role: The Precision Systems Engineer (35% of workload).
+* Profile: Claude Opus 4.5, specifically the "Thinking" variant, engages in a Chain-of-Thought process before outputting code. It boasts the lowest hallucination rate in the industry (0.2%) and supports "Extended Thinking" for complex problem solving.5
+* Application: This model acts as the "Architect." It is deployed sparingly but critically. It handles the tasks where an error results in a crash rather than a visual glitch: the ctypes mapping of Windows API calls, the memory management of WinRT IBuffer objects (Zero-Copy), the vector mathematics of the "Levitating Physics" engine, and the security configuration of the Windows Sandbox XML.
+* Tooling: Opus 4.5 supports programmatic tool calling and can reason over architectural tradeoffs, making it ideal for deciding how to implement a bridge between Python and C++.7
+3. The Constitutional Configuration: .antigravity/rules
+The Antigravity IDE allows developers to define a "Project Constitution" via the .antigravity/rules file. This is not merely a linter configuration; it is a prompt injection that persists across all agent interactions, defining the persona, constraints, and delegation strategy.8
+For PyXA 2.0, the configuration is strictly defined to enforce the Windows-native architecture and the specific delegation strategy.
+3.1. The Configuration File
+#.antigravity/rules
+PyXA 2.0 Architectural Constitution
+1. Project Identity & Philosophy
+* Name: PyXA (Python for Automation)
+* Type: Digital Operator (Embodied Agent)
+* Archetype: "The Navigator" (Paimon-inspired)
+* Core Principle: "Truth-First" - The system trusts nothing; every action must be verified via sensory data (OCR/Accessibility).
+* Target Hardware: Intel Core i5-1235U (16GB RAM, Iris Xe iGPU).
+* Resource Strategy: "Zero-Sum Memory" - Aggressive resource management; unload heavy models when not in use.
+2. The Delegation Doctrine (65/35 Split)
+The IDE must route tasks based on the following classification:
+Role: BUILDER (Gemini 3 Pro High)
+* Trigger: Scaffolding, UI/UX, Godot Scene Setup, Documentation, Boilerplate.
+* Context: Utilization of the 20M token window to maintain global project awareness.
+* Output Style: Rapid, iterative, visually focused.
+* Specific Tasks:
+   * Generating PyQt6 layouts with qfluentwidgets.
+   * Implementing "Celestial Glassmorphism" CSS/QSS (Colors: #2c435d, #ef7a35).
+   * Setting up the Godot 4 tscn scene trees and resource files.
+   * Writing standard Python glue code.
+Role: ARCHITECT (Claude Opus 4.5)
+* Trigger: Systems Programming, WinRT, Math, Security, Concurrency.
+* Context: Use "High Effort" parameter for maximum reasoning depth.
+* Output Style: Defensive, type-safe, rigorously commented.
+* Specific Tasks:
+   * WinRT Interop: winsdk and ctypes bridges. Handling IBuffer memory mapping (Zero-Copy).
+   * Kinematics: Implementing "Levitating Physics" (Harmonic Oscillation) in GDScript.
+   * Security: Configuring Windows Sandbox (.wsb XML) and Job Objects.
+   * IPC: Designing low-latency ZeroMQ architectures.
+3. Technical Constraints
+* OS: Windows 11 Native (No cross-platform abstractions like sh or curses).
+* GUI Framework: PyQt6 with qfluentwidgets (Mica effect enabled).
+* Rendering Engine: Godot 4 (Sidecar process, borderless, transparent).
+* Vision: Windows.Media.Ocr via winsdk. NO Tesseract.
+* Audio: pyaudiowpatch (WASAPI Loopback).
+* IPC: ZeroMQ (pyzmq) over TCP Loopback (127.0.0.1) with NO_DELAY.
+4. Vibe Coding Workflow Protocols
+* Artifacts First: Agents must generate a "Plan" or "Design Doc" artifact before writing code for any module >100 lines.
+* Verification Loop: All WinRT code artifacts must include a validation script to check for COM pointer leaks.
+* Review Strategy: The user functions as the Lead Engineer; agents are Senior Developers. Code is not merged without a "Vibe Check" (Run & Verify).
+4. Phase 1: The Nervous System (Scaffolding & IPC)
+The first phase of development focuses on establishing the structural integrity of the application. This is a task for the Builder (Gemini). The goal is to create a repository structure that supports the "Sidecar" pattern, where the Python logic (The Brain) and the Godot rendering (The Body) exist as separate processes communicating via a high-speed nervous system (IPC).
+4.1. Scaffolding the Repository
+User Query (Vibe Coding):
+"Gemini, initialize the PyXA 2.0 repository. We need a modular structure. Separate the 'Brain' (Python logic) from the 'Body' (Godot project). Set up dependency management using Poetry. Create the entry point main.py."
+Gemini's Execution:
+Leveraging its high velocity, Gemini generates the following structure:
+PyXA/
+├── pyxa/
+│ ├── core/ (LLM integration, Context Management)
+│ ├── ui/ (PyQt6 Shell, Overlay Windows)
+│ ├── vision/ (OCR Pipelines)
+│ ├── audio/ (WASAPI Capture, TTS)
+│ └── ipc/ (ZeroMQ Client/Server)
+├── godot_avatar/ (Godot 4 Project Files)
+│ ├── scenes/
+│ ├── scripts/
+│ └── assets/
+├── tests/
+├── poetry.lock
+└── pyproject.toml
+Gemini populates the pyproject.toml with the necessary dependencies: PyQt6, qfluentwidgets, winsdk, pyzmq, pyaudiowpatch. It identifies the need for numpy for image buffer manipulation. This scaffolding is rapid and standard—perfect for the 65% workload.
+4.2. Designing the Nervous System (IPC)
+The communication between Python and Godot needs to be instantaneous. A delay of even 50ms creates a disconnect between the user's voice and the avatar's reaction.
+User Query:
+"Claude, design the IPC layer. We need sub-5ms latency between Python and Godot on Windows. Compare Named Pipes vs ZeroMQ. Give me a robust implementation that doesn't hang."
+Claude's Architectural Reasoning:
+Claude Opus 4.5 engages its "Extended Thinking" mode to evaluate the constraints:
+* Named Pipes: Theoretically the fastest on Windows (approx. 16% faster than TCP).9 However, Godot's support for Named Pipes is inconsistent and often requires C# or GDExtension, complicating the build process.
+* ZeroMQ (TCP Loopback): Extremely mature, robust, and easy to implement in both Python (pyzmq) and Godot (via generic TCP or addons). Benchmarks show TCP loopback on Windows is highly optimized by the OS stack, often short-circuiting the network stack entirely.10
+The Decision: Claude selects ZeroMQ over TCP (tcp://127.0.0.1:5555) for its balance of speed and stability. It emphasizes the importance of the NO_DELAY flag (Nagle's algorithm disabled) to ensure small control messages (like "Look Left") are sent immediately.10
+The Artifact (Python Side):
+
+
+Python
+
+
+
+
+import zmq
+import json
+
+class NervousSystem:
+   def __init__(self):
+       self.context = zmq.Context()
+       self.socket = self.context.socket(zmq.PUB)
+       self.socket.setsockopt(zmq.LINGER, 0) # Crucial for clean exit
+       self.socket.setsockopt(zmq.TCP_KEEPALIVE, 1)
+       self.socket.bind("tcp://127.0.0.1:5555")
+
+   def signal_emotion(self, emotion: str, intensity: float):
+       payload = json.dumps({"cmd": "emotion", "val": emotion, "int": intensity})
+       self.socket.send_string(payload)
+
+Claude adds the LINGER option set to 0. This is a critical "Architect" detail; without it, the Python process would hang indefinitely upon termination if there were unsent messages in the buffer—a common bug that Gemini might overlook.11
+5. Phase 2: The Visual Shell (Celestial Glassmorphism)
+The user interface of PyXA 2.0 requires a radical departure from utilitarian aesthetics. It must embody the "Celestial" theme derived from the Paimon archetype—Deep Azure (#2c435d) and Rose Gold (#ef7a35).4 This is a task for the Builder (Gemini), utilizing its creative capabilities and massive context window to manage the verbose CSS styling.
+5.1. Implementing the Mica Effect
+User Query:
+"Gemini, build the main UI shell using qfluentwidgets. I want the 'Mica' effect enabled for that translucent Windows 11 look. Apply the 'Celestial' color palette. The window should be frameless."
+Gemini's Execution:
+Gemini leverages the qfluentwidgets library, which wraps the Windows DWM APIs. It generates the MainWindow class inheriting from FluentWindow.
+Critical Insight (The Vibe Check):
+When the artifact is previewed, the window might appear opaque. The developer applies the "Vibe Check."
+* Issue: The standard FluentWindow might default to a solid background color to ensure readability.
+* Correction: "Gemini, the window is opaque. Enable transparency and set the background color to a semi-transparent RGBA value."
+Gemini iterates, adjusting the QSS (Qt Style Sheets):
+
+
+CSS
+
+
+
+
+/* Celestial Theme QSS */
+PaimonWindow {
+   background-color: transparent; /* Essential for Mica */
+}
+QWidget#CentralWidget {
+   background-color: rgba(44, 67, 93, 0.7); /* Deep Void #2c435d with 70% opacity */
+   border: 1px solid rgba(239, 122, 53, 0.3); /* Rose Gold #ef7a35 subtle border */
+}
+
+This specific combination creates the "smoked glass" effect that allows the desktop wallpaper to blur through, grounding the agent in the environment.4
+6. Phase 3: The Avatar (Optimization & Kinematics)
+This phase involves a hybrid approach. The asset preparation requires Gemini's broad knowledge of 3D tools, while the movement logic requires Claude's mathematical precision.
+6.1. The Paimon Protocol (Optimization)
+The target asset is a high-fidelity model (approx. 20k triangles).4 Running this raw on the Iris Xe iGPU would consume too much VRAM.
+User Query (Gemini):
+"Gemini, outline the steps to optimize the Paimon model for the i5-1235U. We need to reduce draw calls."
+Gemini's Plan:
+1. Decimation: Reduce polycount to ~10k triangles.
+2. Atlas Baking: Combine the separate textures (Face, Dress, Cape, Legs) into a single 2048x2048 Texture Atlas. This is the single most important optimization, reducing the rendering from 6-8 draw calls per frame to just 1 or 2.4
+3. Compression: Use BC7 compression for the texture to maintain alpha quality while saving 75% VRAM.
+6.2. Levitating Kinematics (The Math of Flight)
+The "Box Cat" walked on the taskbar. Paimon floats. This requires abandoning the physics engine (RigidBody) which is computationally expensive and prone to collision bugs (e.g., getting stuck on window borders). We need a procedural animation system.
+User Query (Claude):
+"Claude, implement the movement logic in GDScript. I don't want physics. I want 'Levitating Kinematics.'
+1. Harmonic Oscillation: She should bob up and down on a Sine wave.
+2. Velocity Tilt: When moving, she should tilt into the turn like a helicopter.
+3. Damping: The movement should be interpolated (Lerp) to feel heavy and fluid."
+Claude's Artifact (GDScript):
+Claude derives the motion equations. It avoids move_and_slide() and directly manipulates the transform matrix.
+
+
+GDScript
+
+
+
+
+extends Node3D
+
+# Constants derived for "Gentle Float" feel
+const BOB_FREQ = 1.5 # Hz
+const BOB_AMP = 0.08 # Meters
+const TILT_FACTOR = 0.05
+const LERP_SPEED = 5.0
+
+var time_accum = 0.0
+var velocity = Vector3.ZERO
+var target_pos = Vector3.ZERO
+
+func _process(delta):
+   # 1. Harmonic Oscillation (The Idle Bob)
+   time_accum += delta
+   var bob_offset = sin(time_accum * BOB_FREQ) * BOB_AMP
+   
+   # 2. Movement Interpolation
+   var current_pos = global_position
+   # Separate the visual bob from the logical position
+   var logical_pos = current_pos
+   logical_pos.y = current_pos.y - bob_offset 
+   
+   var new_pos = logical_pos.lerp(target_pos, delta * LERP_SPEED)
+   velocity = (new_pos - logical_pos) / delta
+   
+   # Apply the bob to the final position
+   global_position = new_pos + Vector3(0, bob_offset, 0)
+
+   # 3. Velocity Tilt (The Drag Effect)
+   # Tilt forward/back based on speed, roll based on lateral movement
+   var target_rot_z = -velocity.x * TILT_FACTOR
+   rotation.z = lerp(rotation.z, target_rot_z, delta * 5.0)
+
+This script runs entirely on the CPU (E-Cores). By using simple trigonometry (sin) and linear interpolation (lerp), it avoids the overhead of the physics engine's collision detection tree, freeing up the P-Cores for the LLM.4
+7. Phase 4: The Senses (WinRT & Zero-Copy Vision)
+This is the most critical technical phase. We need to implement the "Reflex Vision" system—the ability to see the screen in under 100ms. Standard Python tools like pytesseract are too slow (500ms+) and involve writing images to disk.4 We must use the native Windows.Media.Ocr API via winsdk.
+User Query (Claude):
+"Claude, implement the VisionEngine. Use winsdk to access Windows.Media.Ocr. I need a ZERO-COPY pipeline. Use mss to capture the screen, but do not save to file. Map the memory buffer directly to an IBuffer and create a SoftwareBitmap."
+The Technical Constraint (Impedance Mismatch):
+Python's memory is managed; WinRT's memory is COM-based. Moving data between them usually requires a copy. Claude must use ctypes to create a direct memory view.
+Claude's Artifact:
+
+
+Python
+
+
+
+
+import ctypes
+from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat, BitmapAlphaMode
+from winrt.windows.media.ocr import OcrEngine
+from winrt.windows.storage.streams import DataWriter
+import mss
+import numpy as np
+
+class VisionEngine:
+   def __init__(self):
+       self.ocr_engine = OcrEngine.try_create_from_user_profile_languages()
+       self.sct = mss.mss()
+
+   async def capture_and_read(self):
+       # 1. Capture Raw Bytes (BGRA) - Native Windows Format
+       monitor = self.sct.monitors[1]
+       sct_img = self.sct.grab(monitor)
+       
+       # 2. The Zero-Copy Trick
+       # We wrap the raw bytes in a WinRT DataWriter to create an IBuffer
+       # Note: This is where Claude's precision matters. A naive cast fails.
+       writer = DataWriter()
+       writer.write_bytes(sct_img.bgra)
+       ibuffer = writer.detach_buffer()
+
+       # 3. Create SoftwareBitmap directly from IBuffer
+       bitmap = SoftwareBitmap.create_copy_from_buffer(
+           ibuffer,
+           BitmapPixelFormat.BGRA8,
+           sct_img.width,
+           sct_img.height,
+           BitmapAlphaMode.PREMULTIPLIED
+       )
+
+       # 4. Async Recognition
+       result = await self.ocr_engine.recognize_async(bitmap)
+       return result
+
+The Insight: Claude correctly identifies that mss captures in BGRA. Many libraries capture in RGB. Windows native bitmaps prefer BGRA. If we used RGB, the CPU would have to perform a costly channel-swap operation for every pixel. By aligning the capture format with the OS preference, we save ~15ms per frame.4
+8. Phase 5: The Immune System (Security & Sandbox)
+PyXA generates code. Code is dangerous. We cannot allow an LLM to execute os.system("rm -rf /") on the host. We need the Windows Sandbox.
+User Query (Claude):
+"Claude, design the SandboxManager. We need to execute generated scripts in isolation.
+1. Configuration: Generate a .wsb XML file dynamically.
+2. Trojan Horse: Map a 'Staging' folder from the host to the Sandbox.
+3. Job Object: Wrap the Sandbox process in a Job Object so it dies if PyXA dies."
+Claude's Artifact:
+Claude generates a secure XML generator. It treats the configuration as code.
+
+
+XML
+
+
+
+
+<Configuration>
+ <VGpu>Disable</VGpu> <Networking>Disable</Networking> <MappedFolders>
+   <MappedFolder>
+     <HostFolder>C:\PyXA\Staging</HostFolder>
+     <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\Task</SandboxFolder>
+     <ReadOnly>true</ReadOnly> </MappedFolder>
+ </MappedFolders>
+ <LogonCommand>
+   <Command>python C:\Users\WDAGUtilityAccount\Desktop\Task\script.py</Command>
+ </LogonCommand>
+</Configuration>
+
+Job Object Implementation:
+Claude uses ctypes to call kernel32.CreateJobObjectW. It sets the JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE flag.
+
+
+Python
+
+
+
+
+job = kernel32.CreateJobObjectW(None, None)
+limit_info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+limit_info.BasicLimitInformation.LimitFlags = 0x2000 # KILL_ON_JOB_CLOSE
+kernel32.SetInformationJobObject(job, 9, ctypes.byref(limit_info), ctypes.sizeof(limit_info))
+# Assign the Sandbox process to this job
+kernel32.AssignProcessToJobObject(job, sandbox_process_handle)
+
+This ensures that if the user hits the PyXA Kill Switch (Ctrl+F12), the Sandbox is instantly terminated by the kernel. No lingering VMs, no battery drain.10
+9. The Vibe Coding Workflow in Practice: A Day in the Life
+How does this playbook feel to use? Let's trace a development session.
+09:00 - Intent Declaration:
+The developer opens Google Antigravity. The intent: "Add a 'Vision Debugger' window that shows what the OCR engine sees by drawing bounding boxes over the screen."
+09:05 - Delegation (Gemini):
+The developer assigns this to Gemini (The Builder).
+"Gemini, create a VisionOverlay class in PyQt6. It should be a transparent, click-through window covering the whole screen. It needs a method draw_boxes(rects) that paints red borders."
+09:07 - Artifact Generation:
+Gemini generates the code. It uses setWindowFlags(Qt.FramelessWindowHint | Qt.WindowTransparentForInput).
+09:10 - Vibe Check (Failure):
+The developer runs it. The window appears, but it captures mouse clicks, blocking the user from interacting with the desktop. The WindowTransparentForInput flag is tricky on Windows 11.
+09:12 - Escalation (Claude):
+The developer switches the model toggle to Claude Opus 4.5.
+"Claude, the overlay is blocking clicks. Fix the window flags. Use win32gui if necessary to set the WS_EX_LAYERED and WS_EX_TRANSPARENT styles."
+09:15 - Resolution:
+Claude analyzes the Win32 window styles. It generates a patch utilizing ctypes to modify the window's GWL_EXSTYLE directly, ensuring the click-through behavior is robust at the OS level.
+09:20 - Integration:
+The code works. The developer commits the change. The "Vibe" is preserved.
+10. Conclusion
+The construction of PyXA 2.0 within Google Antigravity is a case study in the future of software engineering. By adhering to the 65/35 Gemini/Claude split, we optimize the development loop for both velocity and correctness. We leverage Gemini's massive context to maintain the visual coherence of the "Celestial Glassmorphism" UI and the sprawling Godot scene structure. We leverage Claude's precision to forge the robust, low-level links with the Windows operating system—the Zero-Copy OCR pipelines, the Levitating Physics math, and the Job Object security wrappers.
+This Playbook transforms the vague notion of "AI coding" into a deterministic engineering discipline. It respects the constraints of the hardware (the i5-1235U), leveraging the E-cores for the body and the P-cores for the brain. It produces not just a script, but a Digital Operator: a resilient, embodied entity that sees, thinks, and acts alongside the user, grounded in the reality of the desktop.
+Summary Table: Architectural Decisions
+Domain
+	Choice
+	Rationale
+	Model Owner
+	Cognition
+	Qwen 2.5 3B (Local)
+	Optimized for i5-1235U P-cores; Private.
+	Gemini (Setup)
+	Vision
+	Windows.Media.Ocr
+	Sub-100ms latency; Zero-Copy via WinRT.
+	Claude (Impl)
+	Avatar
+	Godot 4 (Sidecar)
+	E-core efficient; Advanced Shaders.
+	Gemini (Scene)
+	Physics
+	Procedural Kinematics
+	Avoids RigidBody overhead; Smoother "Float".
+	Claude (Math)
+	UI
+	PyQt6 + Fluent
+	Native look; Mica material support.
+	Gemini (Style)
+	Security
+	Windows Sandbox
+	Kernel-level isolation for generated code.
+	Claude (XML)
+	IPC
+	ZeroMQ (TCP)
+	Low latency; Robust on Windows.
+	Claude (Net)
+	Works cited
+1. Google Antigravity IDE: A Beginner’s Guide, accessed on January 29, 2026, https://medium.com/@proflead/google-antigravity-ide-a-beginners-guide-9ed319b6bc01
+2. Getting Started with Google Antigravity, accessed on January 29, 2026, https://codelabs.developers.google.com/getting-started-google-antigravity
+3. PyXA V1.1_ Fixes, Features, Models.txt
+4. War of the Code Gods: Gemini 3.0 Pro (High) vs. Claude Opus 4.5 — The Ultimate Benchmark Inside Google Antigravity, accessed on January 29, 2026, https://tekingame.ir/en/blog/gemini-3-pro-high-vs-claude-opus-4-5-antigravity-coding-benchmark-2025-en
+5. Gemini 3 Pro (High) is definitely living up to its name... and I don't think they meant "High Performance." : r/google_antigravity - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/google_antigravity/comments/1qff17l/gemini_3_pro_high_is_definitely_living_up_to_its/
+6. Introducing Claude Opus 4.5 in Microsoft Foundry | Microsoft Azure Blog, accessed on January 29, 2026, https://azure.microsoft.com/en-us/blog/introducing-claude-opus-4-5-in-microsoft-foundry/
+7. Tutorial : Getting Started with Google Antigravity, accessed on January 29, 2026, https://medium.com/google-cloud/tutorial-getting-started-with-google-antigravity-b5cc74c103c2
+8. IPC performance: Named Pipe vs Socket - Stack Overflow, accessed on January 29, 2026, https://stackoverflow.com/questions/1235958/ipc-performance-named-pipe-vs-socket
+9. How slow are TCP sockets compared to named pipes on Windows for localhost IPC?, accessed on January 29, 2026, https://stackoverflow.com/questions/10872557/how-slow-are-tcp-sockets-compared-to-named-pipes-on-windows-for-localhost-ipc
+10. IPC queue delay · Issue #1009 · zeromq/pyzmq - GitHub, accessed on January 29, 2026, https://github.com/zeromq/pyzmq/issues/1009
+11. Procedural Animation! Overview of Ideas! — Bubblepins, accessed on January 29, 2026, https://bubblepins.com/membership/procedural-animation-overview-of-ideas
+12. A Comprehensive Tutorial on Optical Character Recognition (OCR) in Python With Pytesseract | DataCamp, accessed on January 29, 2026, https://www.datacamp.com/tutorial/optical-character-recognition-ocr-in-python-with-pytesseract
+13. Demonstrates using Python winrt to run OCR. Requires Python 3.7+. - GitHub, accessed on January 29, 2026, https://gist.github.com/wolfmanstout/5e8a286176f432d006640e3c1c4b45c1

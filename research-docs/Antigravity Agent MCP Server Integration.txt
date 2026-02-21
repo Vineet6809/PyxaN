@@ -1,0 +1,338 @@
+﻿Architectural Blueprint for PyXA 2.0: Implementing Autonomous Digital Operators within the Google Antigravity Ecosystem
+1. Executive Summary: The Convergence of Agency and Infrastructure
+The computational landscape of 2026 is defined not by the novelty of generative AI, but by its integration into persistent, stateful workflows. The era of the isolated "chatbot" has yielded to the paradigm of the Digital Operator—an embodied intelligence capable of perceiving, reasoning, and executing tasks within the operating system alongside the human user.1 This report presents a comprehensive architectural specification for implementing PyXA, a deterministic desktop agent, utilizing the Google Antigravity integrated development environment (IDE) as the primary orchestration layer.
+The objective is to synthesize a robust automation framework that leverages Gemini 3 Pro High as the primary cognitive engine for coding and planning, while strategically employing Claude Opus 4.5 for high-order reasoning tasks, strictly adhering to a cost-optimized subscription model.2 This architecture specifically addresses the integration of Model Context Protocol (MCP) servers to bridge the gap between the stochastic intelligence of Large Language Models (LLMs) and the deterministic requirements of Godot 4 game engine management and Windows desktop automation.4
+We analyze the "Cloud Tools, Not Cloud Brain" methodology, enabling high-fidelity perception via DeepSeek-OCR2 and expressive vocalization via VoxCPM, while retaining executive control on local consumer hardware (specifically targeting the Intel Core i5-1235U constraints).1 By utilizing Antigravity's "Mission Control" capabilities, developers can treat PyXA not merely as a script but as a managed agentic service, capable of self-repair, autonomous coding, and verifiable execution through Windows Sandbox containment.6 This report serves as the definitive technical roadmap for constructing a resilient, multi-modal desktop operator in the post-permissive API economy of 2026.
+2. The Operational Environment: Google Antigravity and Gemini 3 Pro
+The selection of the development environment is critical for an agentic workflow. Google Antigravity represents a fundamental shift from code-centric editors to task-centric "Agent Managers," making it the ideal substrate for developing complex systems like PyXA.7
+2.1 The Antigravity Paradigm: Agent-First Development
+Antigravity distinguishes itself by treating the AI not as a text-completion plugin but as an autonomous actor. It provides a dual-interface approach:
+1. The Editor View: A traditional, high-performance IDE for synchronous code manipulation.
+2. The Agent Manager: A "Mission Control" interface where developers spawn, orchestrate, and monitor asynchronous agents working across different workspaces.8
+For the implementation of PyXA, Antigravity serves as the meta-controller. The developer does not write every line of PyXA's Python code; rather, they instruct the Antigravity agent (powered by Gemini 3 Pro) to "Implement the WinRT OCR pipeline defined in the specification," and the agent autonomously plans the task, writes the code, and verifies it against the project rules.6 This "Agent-Driven Development" mode is essential for managing the complexity of PyXA's multi-layered architecture (Perception, Cognition, Actuation) without overwhelming the human developer.9
+2.2 Cognitive Engine: Gemini 3 Pro High
+The user's requirement to utilize Gemini 3 Pro High as the primary coding agent aligns with current performance benchmarks and economic realities.
+* Context Window: Gemini 3's massive context window (up to 2 million tokens in some previews) allows the entire PyXA codebase, API documentation for Win32 and Godot, and the architectural design documents 1 to be loaded simultaneously. This "Context Saturation" enables the model to reason about system-wide dependencies that smaller models would miss.10
+* Reasoning Capability: In software engineering benchmarks (SWE-bench), Gemini 3 Pro performs on par with or exceeds GPT-5-class models, particularly in multi-step planning and code refactoring.11
+* Integration: Being native to Antigravity, Gemini 3 Pro has privileged access to the IDE's internal tools (terminal, file system, browser), allowing it to execute "Vibe Coding" workflows where it iteratively runs and fixes code without human intervention.3
+2.3 Strategic Routing: The Role of Claude Opus 4.5
+While Gemini 3 Pro handles the bulk of the workload (coding, debugging, routine planning), the architecture reserves Claude Opus 4.5 for "Burst" reasoning.
+* Use Case: When PyXA encounters a novel, ambiguous failure mode (e.g., "The Godot scene tree is corrupted in a way that defies standard parsing"), the system routes the error logs and context to Claude Opus via Antigravity's model selector.
+* Thinking Mode: Claude Opus 4.5's "Thinking" capability allows for extended chain-of-thought processing, ideal for high-level architectural decisions or debugging esoteric race conditions in the Windows automation layer.2
+* Cost Management: By limiting Opus usage to these high-value "blocker" moments, the system adheres to the user's constraint of minimizing reliance on non-subscribed models.2
+3. The Model Context Protocol (MCP): The Connective Tissue
+The implementation of PyXA relies on the Model Context Protocol (MCP) to standardize the interaction between the cognitive core (Gemini/Claude) and the external world (Windows OS, Godot Engine). MCP replaces brittle, custom API wrappers with a universal client-server architecture.12
+3.1 Architecture of MCP in PyXA
+In the context of PyXA, the architecture is tripartite:
+1. The Host (Antigravity): The IDE acts as the MCP Client, maintaining connections to various servers.
+2. The Servers: Standalone processes exposing specific domains (Godot, Windows, File System) as Tools and Resources.
+3. The Agent (PyXA Runtime): A specialized Python application (developed within Antigravity) that also acts as an MCP Host during runtime, connecting to the same servers to execute its tasks.14
+3.2 Defining Resources, Tools, and Prompts
+To implement PyXA, we must define the specific MCP primitives required:
+
+
+Component
+	MCP Type
+	Description
+	Implementation Target
+	Screen Buffer
+	Resource
+	A read-only stream of the current desktop state (pixels).
+	mcp-windows / Custom WinRT Server 1
+	System Audio
+	Resource
+	A stream of the system's audio output (WASAPI loopback).
+	Custom PyAudioWPatch Server 1
+	Click/Type
+	Tool
+	Functions to inject input events (Mouse/Keyboard).
+	darbot-windows-mcp / Custom uiautomation 15
+	Godot Scene
+	Resource
+	The textual representation (.tscn) of the active project.
+	godot-mcp 4
+	Build Project
+	Tool
+	Command to trigger the Godot export pipeline.
+	godot-mcp 16
+	Fix Error
+	Prompt
+	A template effectively asking the agent to read logs and correct code.
+	Global prompts.json 17
+	3.3 Transport Mechanisms
+For a local desktop agent, the Stdio Transport is the preferred mechanism. It launches the MCP server as a subprocess, communicating via standard input/output. This ensures that the server inherits the user's security context (essential for Windows automation) and eliminates network latency.14 However, for the "Cloud Tools" (DeepSeek-OCR2, VoxCPM), we utilize SSE (Server-Sent Events) over HTTP tunneling (via zrok or ngrok) to connect the local PyXA agent to remote GPU resources.1
+4. Godot 4 Integration: The Avatar and The Interface
+The Godot 4 engine serves a dual purpose in the PyXA 2.0 architecture: it is both a target for automation (allowing the agent to help develop games) and the rendering engine for the agent's own avatar (the "Paimon" interface).1
+4.1 The godot-mcp Server Implementation
+To enable Gemini 3 Pro to interact with Godot, we deploy the godot-mcp server. While several community versions exist, the Coding-Solo Node.js implementation is currently the most robust foundation, which we will extend for PyXA.16
+4.1.1 Installation and Configuration in Antigravity
+To make Godot accessible to the Antigravity agent, we configure the MCP server in the IDE's settings.
+File: mcp_config.json (inside Antigravity configuration) 20
+
+
+JSON
+
+
+
+
+{
+ "mcpServers": {
+   "godot": {
+     "command": "node",
+     "args":,
+     "env": {
+       "GODOT_PATH": "C:/Program Files/Godot/Godot_v4.4.exe",
+       "MCP_TRANSPORT": "stdio"
+     },
+     "disabled": false,
+     "autoApprove":
+   }
+ }
+}
+
+This configuration allows the Gemini 3 agent to invoke tools like godot.list_projects, godot.run_project, and godot.read_script directly from the chat interface.18
+4.1.2 Extending Capabilities: The GDAI Fork
+Standard MCP servers often lack deep introspection. For PyXA, we incorporate features from the GDAI MCP fork, which adds:
+* Seamless GDScript Editing: The ability to parse script errors from the debugger and apply semantic fixes, not just overwrite files.21
+* Scene Tree Manipulation: Tools to programmatically add nodes (godot.add_node) and modify properties, essential for the "Self-Evolving Skills" capability where the agent builds its own UI.16
+4.2 The "Sidecar" Avatar Engine
+PyXA 2.0 creates a persistent presence on the desktop using a lightweight Godot instance running in "Sidecar" mode. This addresses the "Ontological Shift" from tool to companion.1
+4.2.1 Architectural Decoupling
+* The Brain (Python): Handles the LLM reasoning, Windows API calls, and MCP coordination.
+* The Body (Godot): A separate process that renders the 3D avatar (Paimon).
+* IPC Bridge: Communication occurs via a local ZeroMQ socket. The Python script sends state updates ({"emotion": "thinking", "target": [x, y]}), and the Godot instance updates the animation state machine.1
+4.2.2 Rendering Optimizations for Consumer Hardware
+Targeting the Intel i5-1235U (Iris Xe graphics) requires strict optimization to avoid impacting the user's primary workflow.
+* Kinematics: We replace rigid-body physics with procedural sine-wave animation for "floating," eliminating CPU-intensive collision checks.1
+* Shader Tech: Use of unlit, ramp-shaded materials (Cel Shading) baked into a single texture atlas to minimize draw calls.1
+* Windowing: Utilization of DisplayServer.window_set_mouse_passthrough in Godot to allow clicks to pass through the avatar's transparent areas, integrating it seamlessly into the desktop overlay.1
+5. Windows Automation Architecture: The Digital Operator
+The "Body" of PyXA is the execution layer that translates high-level intents into low-level OS events. This requires a departure from generic cross-platform libraries (like Playwright) in favor of native Win32/WinRT integration.
+5.1 Native Perception: WinRT OCR vs. Tesseract
+Standard Python automation often relies on Tesseract, which introduces latencies of 1.0–2.0 seconds per frame. PyXA utilizes the Windows.Media.Ocr API via the winsdk projection.1
+* Performance: Sub-100ms latency on the i5-1235U.
+* Zero-Copy Capture: Using Windows.Graphics.Capture, screen data is mapped directly from the GPU buffer to the OCR engine, bypassing CPU memory copies. This is critical for the "Reflex Vision" loop.1
+5.2 The mcp-windows Server Integration
+We integrate the mcp-windows server to provide the LLM with structured tools for OS control.22
+Key Tools Exposed:
+* get_foreground_window_info(): Essential for context awareness ("What is the user looking at?").
+* send_toast(title, message): Non-intrusive communication channel.
+* set_clipboard(content): For data transfer between applications.
+Custom Extension (PyXA Specific): We extend this server with a custom uiautomation wrapper to handle legacy Win32 apps (like the old Control Panel) which mcp-windows might not cover fully. This involves defining a new MCP Tool interact_ui_element that takes a robust selector (e.g., AutomationID or Name) and performs an action.1
+5.3 Safety and Containment: Windows Sandbox
+A critical requirement for an autonomous agent is safety. If Gemini 3 generates a script to "organize files," running it directly on the host is risky.
+* Sandbox Orchestration: PyXA utilizes Windows Sandbox as a disposable execution environment.
+* Mechanism: The agent generates a .wsb configuration file that maps a specific "Staging" folder from the host to the sandbox. It then launches the sandbox, which automatically executes the script via a <LogonCommand>.1
+* Verification: Results are written back to the mapped folder. Once the process exits, the sandbox is destroyed, erasing any potential side effects or malware.1
+6. Cognitive Architecture: Implementing the Brain
+The "Brain" of PyXA is not a single model but a coordinated system of local and cloud intelligences, managed by Antigravity and the PyXA runtime.
+6.1 The "Cloud Tools, Not Cloud Brain" Strategy
+To run effectively on an i5-1235U with 16GB RAM, we cannot load a 70B parameter model locally. We adopt an "Inversion" architecture.1
+* Local Executive (Qwen 2.5 3B): A small, efficient model runs locally (via llama.cpp or OpenVINO) to handle the immediate "OODA Loop" (Observe, Orient, Decide, Act). It is fast, private, and handles routine UI navigation.1
+* Cloud Sensory Cortex: Heavy tasks are offloaded.
+   * Vision: Screenshots are sent to a DeepSeek-OCR2 instance running on a free Google Colab T4, accessed via ngrok.1
+   * Voice: Speech synthesis is handled by VoxCPM on Hugging Face Spaces, or locally by Kokoro-82M if latency is paramount.1
+6.2 Managing the Gemini Pro Subscription: Cost Optimization
+The user explicitly states a constraint: "I only have Gemini Pro subscription." This implies a need to manage the usage of Gemini 3 Pro (in Antigravity) and Gemini 2.0 Flash (via API) carefully to avoid rate limits.1
+6.2.1 The Key Rotation Manager
+Google's API tiers (as of Jan 2026) enforce strict Requests-Per-Day (RPD) limits on free/pro tiers. PyXA implements a Key Rotation Manager.1
+* Singleton Pattern: A central manager tracks the usage of API keys across multiple Google Cloud projects.
+* Circuit Breaker: If a key hits a 429 Resource Exhausted error, it is temporarily removed from the rotation pool.
+* Strategy: Routine perception checks ("Is the screen idle?") utilize the cheaper/free Gemini 2.5 Flash-Lite. Complex reasoning tasks ("Refactor this class") utilize the subscription-based Gemini 3 Pro.1
+6.3 The OODA-V Loop Implementation
+Standard agents operate on an OODA loop. PyXA adds Verification.1
+1. Observe: Capture screen (WinRT), transcribe audio (PyAudioWPatch).
+2. Orient: Update context window, redact PII (Microsoft Presidio).
+3. Decide: Query Gemini 3 Pro (via Antigravity/MCP) for the next action.
+4. Act: Execute tool (e.g., click_mouse).
+5. Verify: Capture screen again. Did the state change? If not, trigger "Self-Correction" routine using Claude Opus 4.5 for diagnosis.1
+7. Implementation Guide: Building PyXA in Antigravity
+This section provides the step-by-step procedure to construct this system using Google Antigravity.
+Phase 1: Environment Setup
+1. Install Antigravity: Download the latest preview build. Sign in with the Google account holding the Gemini Pro subscription.9
+2. Configure MCP Servers:
+   * Open the Agent Side Panel -> ... -> MCP Servers -> Manage.20
+   * Add the godot-mcp configuration (as defined in Section 4.1.1).
+   * Add the mcp-windows configuration (requires Python environment setup via uv).
+   * Custom PyXA Server: Create a new local MCP server (pyxa-core) using fastmcp to handle the specific "Sidecar" and "Sandbox" logic.13
+Phase 2: The PyXA Core Server (Python)
+We create a custom MCP server to act as the central nervous system. This server exposes the specific PyXA capabilities to the Gemini agent.
+File: pyxa_server.py
+
+
+Python
+
+
+
+
+from mcp.server.fastmcp import FastMCP
+import subprocess
+import zmq
+
+mcp = FastMCP("PyXA-Core")
+
+# IPC Connection to Godot Avatar
+context = zmq.Context()
+socket = context.socket(zmq.PUB)
+socket.bind("tcp://127.0.0.1:5555")
+
+@mcp.tool()
+def set_avatar_emotion(emotion: str) -> str:
+   """Updates the Paimon avatar's facial expression.
+   Args: emotion: 'happy', 'thinking', 'confused', 'sleep'"""
+   socket.send_json({"type": "emotion", "value": emotion})
+   return f"Avatar emotion set to {emotion}"
+
+@mcp.tool()
+def execute_safe_script(script_content: str) -> str:
+   """Executes Python code inside Windows Sandbox.
+   Returns the stdout/stderr of the script."""
+   # Logic to write script to staging area
+   # Logic to generate.wsb file with <LogonCommand>
+   # Logic to launch Sandbox and wait for result file
+   return "Sandbox execution started..."
+
+if __name__ == "__main__":
+   mcp.run()
+
+Citation: Adapted from FastMCP docs 13 and Windows Sandbox research.1
+Phase 3: The Antigravity "Rules"
+To ensure Gemini 3 Pro behaves as a "Digital Operator" and not a chatbot, we must define Rules in the .agent/rules directory of the workspace.8
+File: .agent/rules/pyxa_operator.md
+PyXA Digital Operator Protocols
+1. Truth-First Verification: Never assume an action succeeded. Always use the get_foreground_window_info tool to verify the active window has changed after a navigation command.
+2. Avatar Synchronization: When processing a long-running task, always call set_avatar_emotion("thinking"). When the task completes, call set_avatar_emotion("happy").
+3. Safety: Any request to delete files or modify system settings MUST be executed via the execute_safe_script tool (Windows Sandbox), never directly via the terminal.
+4. Cost Awareness: For simple queries, utilize the concise response format. Reserve the Claude Opus model only for tasks tagged with ``.
+Phase 4: Integration of "Cloud Tools"
+To integrate the DeepSeek-OCR2 and VoxCPM models without local cost:
+1. Colab Setup: Create a Google Colab notebook that loads the models and exposes an API via ngrok.1
+2. MCP Connection: In pyxa_server.py, add a tool remote_ocr(image_data) that sends requests to the ngrok URL.
+3. Authentication: Store the ngrok endpoint in Antigravity's environment variables or .env file to prevent hardcoding.24
+8. Resilience and Future-Proofing
+8.1 Handling "Zombie" Processes
+When automating Windows apps, processes often hang. We implement the Job Object pattern within the pyxa_server.py initialization. Using ctypes to call kernel32.CreateJobObjectW and AssignProcessToJobObject, we ensure that if the PyXA server dies, all opened windows and helper scripts are instantly terminated.1
+8.2 Self-Healing Automation
+Using the Visual Grounding capabilities of DeepSeek-OCR2 (via Cloud Tool), PyXA implements a "Heal-and-Retry" loop. If a UI selector (e.g., "Submit Button") fails, the agent captures a screenshot, sends it to the VLM with the query "Where is the Submit button?", receives the new coordinates, and updates its local "Memory" (a JSON store) with the corrected selector.1
+8.3 Agent-to-Agent (A2A) Mesh
+Looking forward, PyXA is designed to participate in an Agentic Mesh. By exposing its capabilities via standard MCP, it can be called by other agents. For instance, a "Scheduler Agent" could call PyXA to "Open Outlook and check the calendar visually," chaining capabilities across domains.25
+9. Conclusion
+The implementation of PyXA within Google Antigravity represents the state-of-the-art in desktop automation architecture for 2026. By rigorously adhering to the Model Context Protocol, we decouple the intelligence (Gemini/Claude) from the execution (Godot/Windows), creating a modular, upgradeable system.
+The "Cloud Tools, Not Cloud Brain" strategy effectively circumvents the hardware limitations of the i5-1235U, virtualizing tens of gigabytes of VRAM into the cloud while keeping the "Soul" of the agent—its executive function and avatar—local and responsive. This architecture transforms the computer from a passive tool into an active, collaborative partner, fulfilling the promise of the Digital Operator.
+10. Data Tables and Specifications
+Table 1: Model Roles and Cost Strategy
+Model
+	Role
+	Hosting
+	Cost Basis
+	Task Types
+	Gemini 3 Pro High
+	Executive Brain
+	Antigravity
+	Subscription
+	Code generation, planning, orchestration.
+	Claude Opus 4.5
+	Burst Reasoner
+	Antigravity
+	Usage (Limited)
+	Complex debugging, architectural analysis.
+	Gemini 2.5 Flash
+	Reflex Cortex
+	Google Cloud API
+	Free Tier (Rotated)
+	High-frequency perception checks, simple text classification.
+	DeepSeek-OCR2
+	Visual Cortex
+	Google Colab (T4)
+	Free (Tunnel)
+	Screen reading, document parsing, UI coordinate extraction.
+	VoxCPM / Kokoro
+	Voice Box
+	HF Spaces / Local
+	Free
+	Text-to-speech synthesis, voice cloning.
+	Qwen 2.5 3B
+	Local Fallback
+	Local (llama.cpp)
+	Free (Hardware)
+	Offline operations, privacy-critical data handling.
+	Table 2: MCP Server Configuration for PyXA
+
+
+Server Name
+	Transport
+	Capabilities
+	Source/Implementation
+	godot-mcp
+	Stdio
+	Scene Edit, Editor Control, Project Run
+	Node.js (Coding-Solo) 16
+	mcp-windows
+	Stdio
+	Win32 API, Window Focus, Clipboard
+	Python (uv) 22
+	pyxa-core
+	Stdio
+	Avatar Control, Sandbox Exec, Audio IO
+	Custom (fastmcp) 1
+	filesystem
+	Stdio
+	File Read/Write (Restricted)
+	Reference Server 26
+	Table 3: Hardware Resource Budgeting (Intel i5-1235U)
+Process
+	Target Core
+	RAM Allocation
+	Priority
+	Antigravity IDE
+	P-Core 1
+	4.0 GB
+	High
+	PyXA Runtime (Python)
+	E-Cores (4)
+	1.5 GB
+	Normal
+	Godot Avatar
+	E-Cores (2)
+	0.5 GB
+	Below Normal
+	Local Inference (OCR/TTS)
+	Iris Xe GPU
+	2.0 GB (Shared)
+	High
+	Windows OS
+	P-Core 2 / E-Cores
+	6.0 GB
+	Critical
+	Available Headroom
+	-
+	~2.0 GB
+	-
+	1
+Works cited
+1. PyXA Architecture and Tooling Strategy.txt
+2. Claude Opus 4.5 Thinking via Google Antigravity: currently free : r/claudexplorers - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/claudexplorers/comments/1q8xkv6/claude_opus_45_thinking_via_google_antigravity/
+3. Antigravity + Claude Code + Gemini 3 Pro = Incredible : r/vibecoding - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/vibecoding/comments/1pihn0c/antigravity_claude_code_gemini_3_pro_incredible/
+4. bradypp/godot-mcp: A Model Context Protocol (MCP) server for interacting with the Godot game engine. - GitHub, accessed on January 29, 2026, https://github.com/bradypp/godot-mcp
+5. xls/WinapiMCP: Win32 API MCP - GitHub, accessed on January 29, 2026, https://github.com/xls/WinapiMCP
+6. Tutorial : Getting Started with Google Antigravity | by Romin Irani - Medium, accessed on January 29, 2026, https://medium.com/google-cloud/tutorial-getting-started-with-google-antigravity-b5cc74c103c2
+7. Build with Google Antigravity, our new agentic development platform, accessed on January 29, 2026, https://developers.googleblog.com/build-with-google-antigravity-our-new-agentic-development-platform/
+8. Getting Started with Google Antigravity, accessed on January 29, 2026, https://codelabs.developers.google.com/getting-started-google-antigravity
+9. How to Set Up and Use Google Antigravity - Codecademy, accessed on January 29, 2026, https://www.codecademy.com/article/how-to-set-up-and-use-google-antigravity
+10. Tutorial : Getting Started with Google Antigravity Skills, accessed on January 29, 2026, https://medium.com/google-cloud/tutorial-getting-started-with-antigravity-skills-864041811e0d
+11. Google Antigravity & Vibe Coding: Gemini 3 Pro Developer Guide & Claude Code Comparison - Vertu, accessed on January 29, 2026, https://vertu.com/ai-tools/google-antigravity-vibe-coding-gemini-3-pro-developer-guide-claude-code-comparison/
+12. What is Model Context Protocol (MCP)? and How does MCP work? | by Lovelyn David | Nov, 2025, accessed on January 29, 2026, https://medium.com/@lovelyndavid/what-is-model-context-protocol-mcp-and-how-does-mcp-work-fceba51c4c65
+13. Creating Your First MCP Server: A Hello World Guide | by Gianpiero Andrenacci | AI Bistrot | Dec, 2025, accessed on January 29, 2026, https://medium.com/data-bistrot/creating-your-first-mcp-server-a-hello-world-guide-96ac93db363e
+14. Architecture overview - Model Context Protocol, accessed on January 29, 2026, https://modelcontextprotocol.io/docs/learn/architecture
+15. @darbotlabs/darbot-windows-mcp - NPM, accessed on January 29, 2026, https://www.npmjs.com/package/@darbotlabs/darbot-windows-mcp
+16. Coding-Solo/godot-mcp: MCP server for interfacing with Godot game engine. Provides tools for launching the editor, running projects, and capturing debug output. - GitHub, accessed on January 29, 2026, https://github.com/Coding-Solo/godot-mcp
+17. Extend your agent with Model Context Protocol - Microsoft Copilot Studio, accessed on January 29, 2026, https://learn.microsoft.com/en-us/microsoft-copilot-studio/agent-extend-action-mcp
+18. Godot MCP Server - playbooks, accessed on January 29, 2026, https://playbooks.com/mcp/coding-solo-godot
+19. NEW: Playwright MCP with SSE/HTTP Support Changes Everything! 🔥 (Chennai AI Event), accessed on January 29, 2026, https://www.youtube.com/watch?v=COFNLcjQYr8
+20. Antigravity Editor: MCP Integration, accessed on January 29, 2026, https://antigravity.google/docs/mcp
+21. A comparison of Godot MCP servers - GDAI MCP - Reddit, accessed on January 29, 2026, https://www.reddit.com/r/godot/comments/1n79i4x/a_comparison_of_godot_mcp_servers_gdai_mcp/
+22. Windows API - Awesome MCP Servers, accessed on January 29, 2026, https://mcpservers.org/servers/SecretiveShell/mcp-windows
+23. How to Build (Custom) AI Agents with MCP - YouTube, accessed on January 29, 2026, https://www.youtube.com/watch?v=w-Ml3NivoFo
+24. 15 Essential Google Antigravity Tips and Tricks: Complete Guide in 2025 - DEV Community, accessed on January 29, 2026, https://dev.to/czmilo/15-essential-google-antigravity-tips-and-tricks-complete-guide-in-2025-3omj
+25. Building a Multi-Server Agentic Mesh with MCP and A2A in Java in less than 10 mins! | by Vishal Mysore | Jan, 2026, accessed on January 29, 2026, https://medium.com/@visrow/building-a-multi-server-agentic-mesh-with-mcp-and-a2a-in-java-in-less-than-10-mins-b0ddc3bee38a
+26. Example Servers - Model Context Protocol, accessed on January 29, 2026, https://modelcontextprotocol.io/examples

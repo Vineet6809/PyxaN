@@ -1,0 +1,239 @@
+﻿High-Performance Multilingual Speech Synthesis Architectures for Local Desktop Agents: A Comparative Analysis of Hinglish, Hindi, and English Models
+1. Introduction: The Auditory Dimension of Desktop Intelligence
+The trajectory of artificial intelligence has shifted decisively from text-based conversationalists to autonomous "digital operators"—systems capable of perceiving, reasoning, and executing tasks within a computer's operating system. The realization of agents like Pyxa, defined as persistent, self-verifying desktop intelligences 1, necessitates a fundamental re-evaluation of Human-Computer Interaction (HCI) paradigms. While visual perception layers (OCR) and reasoning cores (LLMs) form the agent's cognition, the auditory interface—specifically Text-to-Speech (TTS)—serves as its primary modality for real-time feedback and collaboration. For an agent designed to "live" on a desktop, managing the delicate balance between high-fidelity audio synthesis and the stringent resource constraints of local execution is paramount.
+The challenge is compounded when the operational domain expands to include the linguistically complex landscape of the Indian subcontinent. The requirement to support Hinglish—a dynamic code-mixed blend of Hindi and English—alongside standard Hindi, Indian English, and US English, introduces significant architectural hurdles. Standard monolingual TTS systems often fail to navigate the phonotactic and prosodic shifts required by code-mixing, leading to jarring, intelligible outputs that break user immersion. Furthermore, the desktop environment presents a zero-sum game of computational resources. The TTS engine must coexist with vision models like DeepSeek-OCR 2 and intelligence layers like Qwen 2.5 3, all while running on consumer hardware ranging from high-end GPUs to integrated graphics on laptops like the Intel Core i5-1235U.4
+This report provides an exhaustive analysis of the current state-of-the-art (SOTA) in open-source TTS architectures suitable for this specific operational profile. It evaluates models not merely on audio quality, but on their Real-Time Factor (RTF), parameter efficiency, linguistic adaptability to mixed scripts (Latin/Devanagari), and integration viability within a local Python-based ecosystem. The analysis highlights Kokoro-82M as a breakthrough in efficiency-quality trade-offs, VoxCPM as a premium contender for voice cloning, and Indic-Parler-TTS as a linguistic specialist, creating a strategic framework for developers to architect the voice of next-generation desktop agents.
+1.1 The Imperative of Local Execution
+The architectural philosophy of "Truth-first" and "Desktop-native" 1 inherently favors local execution over cloud APIs. Cloud-based solutions like Microsoft Edge TTS 5, while offering superior linguistic coverage and voice quality, introduce network latency variance that disrupts the tight feedback loops required for a digital operator. A command acknowledgement delay of 500ms due to a network handshake can make the agent feel sluggish or unresponsive. In contrast, a local model, even with slightly lower fidelity, guarantees deterministic latency, privacy, and offline reliability—traits essential for a system integrated into the user's daily workflow.
+1.2 The Scope of Linguistic Complexity
+The target demographic demands fluency in a spectrum of linguistic registers:
+* US English: The standard for technical commands and global interaction.
+* Indian English: Characterized by distinct phonological features such as retroflex stops and syllable-timed rhythm, essential for relatability in the Indian context.
+* Hindi: Requiring accurate handling of Devanagari script and complex conjunct consonants.
+* Hinglish: The most challenging requirement, involving the seamless interleaving of English lexicon into Hindi grammatical structures, often written in Romanized (Latin) script rather than Devanagari.
+Addressing this spectrum requires a TTS architecture that is either inherently multilingual with code-switching capabilities or one that can be augmented with a robust normalization pipeline to bridge the gap between user input (often ambiguous Latin script) and model expectation (phonemes).
+2. The Linguistic Landscape: Engineering for Code-Mixing and Script Ambiguity
+To select the optimal TTS architecture, one must first dissect the specific failure modes of standard models when processing Hinglish and Indian languages. The challenge is not merely acoustic but deeply rooted in text processing and grapheme-to-phoneme (G2P) conversion.
+2.1 The Code-Mixing Continuum
+Hinglish is not a static dialect but a fluid continuum of code-mixing behaviors.6
+* Insertional Mixing: The embedding of English nouns or verbs into a Hindi sentence frame (e.g., "Market se vegetables le aana"). Most multilingual models handle this if the script is consistent.
+* Alternational Mixing: Switching languages at clause boundaries (e.g., "I will finish the report, phir hum chalenge"). This requires the TTS to switch prosody (rhythm/intonation) instantly.
+* Phonological Adaptation: English words in Hinglish are often adapted to Hindi phonology (e.g., "Station" pronounced with an initial /ɪ/ epenthesis in some dialects). A US English voice reading Hinglish text will apply American phonology, resulting in an unnatural "accent mismatch" that sounds alien to the native ear.7
+Research indicates that ASR and TTS models trained on monolingual corpora experience significant performance degradation—often a 30-50% increase in error rates—when exposed to code-switched data.6 This necessitates models trained on instruction-tuned or diverse multilingual datasets that include code-mixed examples.
+2.2 The Orthographic Bottleneck: Latin vs. Devanagari
+The most critical technical hurdle for a local desktop agent is the script ambiguity.
+* The User's Input: Users typing commands or chat messages in Hinglish overwhelmingly use the Latin (Roman) script (e.g., "Kya haal hai").
+* The Model's Expectation: High-quality Hindi TTS models (like those from AI4Bharat or Kokoro's Hindi modules) typically expect Devanagari script (e.g., "क्या हाल है").
+If the agent feeds the Latin string "Kya haal hai" to a standard English TTS voice, the G2P engine will interpret it using English phonological rules, producing gibberish (/kaɪ.ə hɑːl heɪ/). Conversely, feeding Latin text to a strict Hindi G2P engine often results in silence or errors because the tokenizer does not recognize Latin characters as valid Hindi graphemes.8
+Therefore, the "best" TTS model for Pyxa is not necessarily the one with the best raw audio quality, but the one supported by a pipeline that resolves this Script-Phoneme Mismatch. This implies the necessity of a Transliteration Middleware—a lightweight Python layer that detects the language intent and converts Latin-script Hindi into Devanagari before synthesis.9
+2.3 Indian English Prosody
+Indian English differs significantly from US/UK English in stress patterns. It is often described as syllable-timed (where syllables have roughly equal duration) compared to the stress-timed nature of British/American English (where duration depends on stress). Using a US English model to read Indian news or local content can create a cognitive dissonance due to incorrect stress placement on proper nouns and cultural terms. Dedicated Indian English voices (like those in Edge-TTS or specialized Indic models) capture these nuances 5, which is crucial for the "Indian English" requirement of the user query.
+3. Architectural Paradigms in Neural TTS
+Understanding the underlying architectures of modern TTS is essential for predicting their performance on local hardware. The research identifies three dominant paradigms relevant to the Pyxa use case: VITS, StyleTTS 2, and Diffusion-based models.
+3.1 VITS (Variational Inference with Adversarial Learning)
+Representative Models: Piper TTS.11
+* Mechanism: VITS connects the text encoder and audio decoder via a stochastic duration predictor and utilizes normalizing flows to model the distribution of speech waveforms. It employs adversarial training (GANs) to ensure high-fidelity output.
+* Computational Profile: VITS is architected for speed. By predicting audio directly from phonemes without an intermediate mel-spectrogram inversion step (in some variants) or by using highly optimized HiFi-GAN vocoders, it achieves extremely low latency.
+* Relevance to Pyxa: It is the "Safe Choice" for low-end hardware (i5-1235U) but often lacks the emotional expressiveness and "breathiness" of newer models.
+3.2 StyleTTS 2 (Style-Based Text-to-Speech)
+Representative Models: Kokoro-82M.13
+* Mechanism: This architecture bridges the gap between GANs and Diffusion. It models acoustic features (style) as a continuous variable, allowing for diverse prosody. Crucially, it uses a differentiable duration predictor and an adversarial loss function, avoiding the computationally expensive iterative denoising process of pure diffusion models.
+* The "82M" Breakthrough: The Kokoro model demonstrates that massive parameter counts are not strictly necessary for high-quality speech. By distilling the style capabilities into a compact 82 million parameter model, it achieves SOTA quality with minimal VRAM usage.14
+* Relevance to Pyxa: This represents the optimal trade-off. It offers near-diffusion quality (natural intonation, emotional variance) with GAN-like inference speeds (100x real-time on GPU).
+3.3 Diffusion Probabilistic Models
+Representative Models: VoxCPM 15, Toucan.
+* Mechanism: These models treat speech synthesis as a generative process of reversing noise. They iteratively "denoise" a random signal conditioned on the text input to produce a spectrogram or waveform.
+* Continuous Representations: VoxCPM introduces a "tokenizer-free" approach, modeling speech in a continuous vector space rather than discrete tokens. This allows for superior capture of fine-grained acoustic details like timbre and micro-prosody.17
+* Computational Profile: The iterative nature of diffusion makes inference significantly slower than GAN-based approaches. While techniques like consistency distillation can accelerate this, the RTF remains higher than VITS or StyleTTS 2.
+* Relevance to Pyxa: This is the "Premium" choice. It enables zero-shot voice cloning (mimicking a user's voice from a 3-second clip) but demands a dedicated GPU (RTX 3060 or better) to run without perceptible lag alongside other agents.
+4. Comprehensive Model Evaluation
+This section evaluates the specific candidates identified in the research—Kokoro-82M, VoxCPM, Indic-Parler-TTS, and Microsoft Edge TTS—against the requirements of the Pyxa agent.
+4.1 Kokoro-82M: The Efficiency Apex
+Kokoro-82M has emerged as a disruptive force in the open-source TTS landscape, challenging the dominance of larger billion-parameter models.
+4.1.1 Audio Quality and Prosody
+Benchmarks and user evaluations consistently rank Kokoro #1 in single-speaker quality arenas, outperforming models ten times its size.14 Its StyleTTS 2 backbone allows it to generate speech that is not just intelligible but emotionally resonant. It avoids the "robotic" monotony of older VITS models by varying pitch and duration dynamically based on context.
+* Hinglish Performance: Kokoro officially supports Hindi and US/UK English.19 While it does not list "Hinglish" as a separate language, its architecture allows for voice mixing. By blending a Hindi voice profile (hf_alpha) with an American profile (af_bella), users can create a hybrid voice that maintains English clarity while handling Hindi phonemes more naturally.20
+* Limitations: The primary limitation is the G2P frontend (misaki library). It handles English and Hindi (Devanagari) well but may stumble on ambiguous Latin-script Hindi without preprocessing.
+4.1.2 Inference Speed and Hardware Suitability
+* GPU: On an NVIDIA RTX 4090, Kokoro achieves an RTF of essentially zero (generating seconds of audio in milliseconds). Even on a modest RTX 3060, it runs >100x real-time.
+* CPU (i5-1235U): Crucially for the "Local Windows Execution" requirement, Kokoro is usable on modern CPUs. Inference speeds of 3-5x real-time are achievable.21 This means generating a 5-second sentence takes roughly 1-1.5 seconds on a laptop CPU—borderline for a conversational agent but acceptable as a fallback.
+* VRAM Footprint: The model weighs approximately 300MB. This is negligible compared to the 4-6GB required by DeepSeek-OCR or the 2-4GB for quantized Qwen. It ensures the TTS engine never causes OOM errors that would crash the agent's "brain" or "eyes."
+4.2 VoxCPM: The Voice Cloning Powerhouse
+VoxCPM (0.5B and 1.5B variants) caters to the high-end segment of the open-source market, focusing on expressiveness and cloning.17
+4.2.1 Advanced Capabilities
+* Zero-Shot Cloning: VoxCPM excels at "True-to-Life" cloning. Pyxa could theoretically clone the user's own voice or a specific celebrity voice from a short reference audio file.22 This adds a layer of personalization Kokoro lacks.
+* Context Awareness: The model claims to use "context-aware" generation, inferring the appropriate emotion (excitement, sadness, neutrality) from the text semantics without explicit tags.23
+* Continuous Modeling: By avoiding discrete tokens, VoxCPM avoids the metallic artifacts sometimes heard in token-based models (like VALL-E or Tortoise).17
+4.2.2 The Computational Tax
+* Size: At 500 million parameters (0.5B), it is 6x larger than Kokoro.
+* Latency: The RTF is reported at 0.17 on an RTX 4090.17 While fast for diffusion, this translates to noticeable latency on mid-range cards. On a CPU like the i5-1235U, inference would likely drop to 0.5x real-time or worse 24, meaning a 5-second sentence takes 10 seconds to generate. This is unacceptable for a conversational agent.
+* Conclusion: VoxCPM is a viable candidate only for users with dedicated GPUs (8GB+ VRAM) who prioritize voice customization over raw responsiveness.
+4.3 Indic-Parler-TTS: The Linguistic Specialist
+Developed by AI4Bharat, Indic-Parler-TTS is built explicitly for the linguistic diversity of India.10
+4.3.1 Linguistic Superiority
+* Accent Fidelity: Unlike Western models that approximate Indian accents, Parler-TTS is trained on thousands of hours of native Indian speech. It produces the most authentic Indian English and Hindi prosody available in open source.
+* Hinglish Handling: Due to its training data (IndicCorporas), it is likely the most robust at handling code-mixed sentences and the distinct "Indian" pronunciation of English words.
+* Control: It supports natural language prompting (e.g., "A male voice speaking Hindi quickly with a slight echo").10
+4.3.2 The Latency Bottleneck
+The research highlights a critical flaw for the Pyxa use case: Speed. Snippets indicate that inference on CPU can take 10-15 seconds for short sentences.25 Even with GPU acceleration, it is significantly heavier than Kokoro. This high latency makes it unsuitable as the default "live" voice for a snappy desktop agent, though it could serve as a generator for long-form content reading (e.g., Pyxa reading a PDF summary).
+4.4 Microsoft Edge TTS: The Cloud Benchmark
+While Pyxa emphasizes local execution, Edge-TTS remains the quality benchmark.27
+* Voices: en-IN-NeerjaNeural and hi-IN-SwaraNeural are industry-standard voices. They handle script switching and accents flawlessly.
+* API: The edge-tts Python library provides free (though technically gray-area) access to these voices.27
+* Role: It serves as an excellent fallback strategy. If the local model fails or if the user demands "cloud quality" voices, Pyxa can switch to Edge-TTS. However, reliance on it violates the core "offline/local" tenet.
+4.5 Comparative Analysis Summary
+Metric
+	Kokoro-82M
+	VoxCPM (0.5B)
+	Indic-Parler-TTS
+	Edge-TTS (Cloud)
+	Architecture
+	StyleTTS 2 (GAN)
+	Diffusion AR
+	Transformer
+	Proprietary
+	Model Size
+	82M (Lightweight)
+	500M (Medium)
+	~1B (Large)
+	N/A
+	Inference Speed
+	<100ms (GPU/CPU)
+	200-500ms (GPU)
+	>1000ms (CPU)
+	Network Dep.
+	Hinglish Support
+	Good (with Middleware)
+	Experimental
+	Excellent
+	Excellent
+	Indian Accent
+	Decent (Voice Mixing)
+	Zero-Shot Clone
+	Native
+	Native
+	Resource Load
+	Negligible (~300MB)
+	Moderate (~2GB)
+	High (~4GB)
+	None
+	Pyxa Fit
+	Primary Choice
+	Premium Plugin
+	Specialized Task
+	Fallback
+	5. System Integration & Resource Orchestration
+Integrating the chosen TTS into Pyxa is not a standalone task; it is an exercise in resource orchestration. The TTS must operate within the sliver of compute left over by the agent's Vision and Intelligence layers.
+5.1 The "Perception Tax" and VRAM Budgeting
+The research identifies DeepSeek-OCR2 (3B parameters) as the likely perception engine.2
+* VRAM Usage: A 3B parameter model in FP16/BF16 occupies roughly 6GB VRAM.
+* LLM Usage: Qwen 2.5-3B (quantized to Q4) occupies roughly 2-3GB VRAM.
+* Overhead: Windows OS + Display drivers consume 1-2GB.
+Total VRAM committed: 6 + 2.5 + 1.5 = ~10GB.
+On a 12GB RTX 3060 or 4070, this leaves only 2GB headroom.
+* VoxCPM (2GB+): Risks triggering swapping to system RAM, killing performance.
+* Kokoro (300MB): Fits comfortably.
+Orchestration Strategy:
+1. Sequential Locking: Pyxa should not run OCR and TTS simultaneously. The workflow is sequential:
+   * Step 1 (Perception): Capture Screen -> DeepSeek-OCR (GPU Load).
+   * Step 2 (Cognition): Text Prompt -> Qwen LLM (GPU Load).
+   * Step 3 (Action/Speech): Response -> Kokoro TTS (GPU/CPU Load).
+2. Model Offloading: If VRAM is strictly limited (8GB cards), the system must dynamically offload the OCR model to system RAM when not active to make room for the LLM and TTS.
+5.2 Latency Budgeting for "Aliveness"
+For a digital operator to feel "alive," the Total Turnaround Time (TTT) must be minimized.
+* ASR (Whisper): ~200ms.
+* Thinking (Qwen): ~500ms (Time to First Token).
+* Synthesis (Kokoro): ~150ms (Time to First Audio).
+* Streaming Buffer: ~50ms.
+Total Latency: ~900ms. This sub-second response time is the "magic threshold" for fluid conversation. Using a slower model like Indic-Parler would push this to >2 seconds, breaking the flow.
+5.3 Local Hardware Tiers
+* Tier 1: High-End Desktop (RTX 4090/3090, 24GB VRAM)
+   * Recommended Stack: DeepSeek-OCR (FP16) + Qwen 2.5-7B (Q4) + VoxCPM (for superior voice cloning).
+   * Performance: Real-time vision, conversational cloning.
+* Tier 2: Mid-Range Desktop (RTX 3060/4060, 12GB VRAM)
+   * Recommended Stack: DeepSeek-OCR (Int8) + Qwen 2.5-3B (Q4) + Kokoro-82M.
+   * Performance: Snappy, reliable, high-quality standard voices.
+* Tier 3: Laptop/iGPU (Intel i5-1235U, Shared Memory)
+   * Recommended Stack: Tesseract OCR (CPU) 28 + Phi-3.5-mini (Q4) + Kokoro ONNX (CPU).
+   * Performance: Usable. DeepSeek-OCR is replaced by Tesseract to save heavy compute. Kokoro runs on CPU at 3-5x real-time speed, maintaining voice functionality without a GPU.
+6. Technical Implementation: The Hinglish Pipeline
+Achieving natural Hinglish TTS requires more than just loading a model. It requires a software pipeline to normalize the chaotic input of code-mixed text.
+6.1 The Transliteration Middleware
+Since users write "main ghar ja raha hoon" (Latin) but the Hindi voice needs "मैं घर जा रहा हूँ" (Devanagari), Pyxa needs an intermediate layer.
+Library: ai4bharat-transliteration.9
+* Function: It uses transformer-based models to transliterate Romanized Indic text into native scripts.
+* Latency: The inference is lightweight (milliseconds per sentence).
+Logic Flow:
+1. Language Detection: Intercept the text stream from the LLM. Use a fast classifier (fasttext) to check if the sentence contains Hindi words in Latin script.
+2. Normalization:
+   * If English: Pass to TTS directly.
+   * If Hinglish: Pass through XlitEngine.
+      * Input: "market se sabzi lana"
+      * Output: "market से सब्जी लाना" (Note: "market" might be kept in English or transliterated to "मार्केट" depending on the engine's config).
+3. Synthesis: Feed the mixed-script string to Kokoro. Kokoro's G2P handles the switching between English phonemes (for "market") and Hindi phonemes (for "से सब्जी लाना") efficiently.
+6.2 Python Integration Details
+To ensure low latency on Windows:
+* Library: Use onnxruntime for Kokoro. The ONNX format bypasses the overhead of the full PyTorch stack.14
+* Audio Output: Use PyAudio or sounddevice with WASAPI (Windows Audio Session API) for lower latency than DirectSound.
+* Streaming: Implement a generator pattern. As Kokoro produces audio frames, push them immediately to the audio buffer rather than waiting for the full sentence to render. This reduces "Time to First Audio" significantly.
+6.3 Voice Mixing for "Indian" Identity
+Kokoro allows blending voice vectors. To create a pseudo-Indian English voice:
+* Load af_bella (American Female - High Quality).
+* Load hf_alpha (Hindi Female - Native Prosody).
+* Mix: voice = (0.6 * af_bella + 0.4 * hf_alpha).
+* Result: This mathematical averaging of style vectors often produces a voice with the clarity of the American model but the slightly flatter, syllable-timed cadence of the Hindi model, approximating a neutral Indian accent.19
+7. Operational Recommendations for Pyxa
+Based on the analysis of linguistic constraints, hardware realities, and model capabilities, the following roadmap is recommended for the Pyxa voice module.
+7.1 The Default Stack (The "Efficiency" Core)
+* Model: Kokoro-82M (ONNX).
+* Rationale: It is the only model that fits the "Digital Operator" constraints—fast enough to not lag the agent, small enough to not crash the vision system, and high-quality enough to feel human.
+* Configuration: Enable FP16 precision. Use voice mixing (60% US / 40% Hindi) to create a distinct "Pyxa" persona that sounds globally intelligible but locally grounded.
+7.2 The Hinglish Add-on
+* Requirement: Mandatory for Indian markets.
+* Implementation: Bundle the ai4bharat-transliteration library. Create a pre-processor hook in the TTS function that detects Latin-script Hindi and transliterates it to Devanagari before synthesis. This resolves the "pronunciation gibberish" issue without requiring a massive new model.
+7.3 The "Pro" Upgrade
+* Option: VoxCPM.
+* Strategy: Offer this as a toggle for users with >12GB VRAM. Use it specifically for features like "Clone My Voice" (allowing the agent to speak as the user in meetings) or for high-emotion storytelling modes where diffusion models shine.
+7.4 The Fail-Safe
+* Option: Edge-TTS.
+* Strategy: Keep this as a backup. If the local ONNX runtime crashes or if the system detects high CPU load (e.g., during gaming), seamlessly switch the agent to cloud TTS to offload the compute.
+8. Conclusion
+The quest for the "best" TTS for a Hinglish-speaking desktop agent is a balancing act between linguistic competence and computational frugality. While models like Indic-Parler-TTS offer the deepest linguistic understanding and VoxCPM offers the highest clone fidelity, they impose computational taxes that a multi-modal agent like Pyxa can ill afford on consumer hardware.
+Kokoro-82M emerges as the clear victor for the primary runtime. Its 82 million parameters belie a performance that rivals billion-parameter models, offering a synthesis speed that keeps pace with the agent's thoughts. When coupled with a dedicated transliteration layer for Hinglish, it provides a voice interface that is fast, intelligible, and sufficiently nuanced for the Indian context. This choice aligns perfectly with Pyxa's vision: a powerful, self-contained intelligence that respects the user's hardware while delivering a seamless, "alive" interaction. By adopting this tiered architecture—Kokoro for speed, Transliteration for linguistics, and VoxCPM for premium features—Pyxa can effectively voice the next generation of desktop automation.
+________________
+Technical Appendix: Recommended Python Stack for Pyxa Voice
+* Core TTS: kokoro (via onnxruntime-gpu or onnxruntime-directml).
+* Hinglish Handling: ai4bharat-transliteration (for Latin -> Devanagari).
+* Audio I/O: pyaudio (Output), faster-whisper (Input/ASR).
+* Safety: global-hotkeys 29 (For an instant "Silence" kill-switch).
+* Performance Monitoring: psutil (To dynamically switch to Cloud TTS if local RAM/CPU spikes).
+Works cited
+1. Alright — let me ground everything,.txt
+2. DeepSeek releases OCR 2 with new visual encoding architecture, targeting more human-like machine vision, accessed on January 28, 2026, https://technode.com/2026/01/28/deepseek-releases-ocr-2-with-new-visual-encoding-architecture-targeting-more-human-like-machine-vision/
+3. Qwen/Qwen2.5-3B - Hugging Face, accessed on January 28, 2026, https://huggingface.co/Qwen/Qwen2.5-3B
+4. Unpacking the Intel Core I5-1235u: Performance and Real-World Applications - Oreate AI, accessed on January 28, 2026, https://www.oreateai.com/blog/unpacking-the-intel-core-i51235u-performance-and-realworld-applications/9160c142eff68a036bfbf351b5a32621
+5. Appendix A: Supported languages and voices, accessed on January 28, 2026, https://support.microsoft.com/en-us/windows/appendix-a-supported-languages-and-voices-4486e345-7730-53da-fcfe-55cc64300f01
+6. HiACC: Hinglish adult & children code-switched corpus - PMC, accessed on January 28, 2026, https://pmc.ncbi.nlm.nih.gov/articles/PMC12329218/
+7. Hindi /ह/ɦ vs English /h/ Sounds: Learn the Correct Pronunciation - YouTube, accessed on January 28, 2026, https://www.youtube.com/watch?v=Qh_9sJcEJjg
+8. Why Pretrained Models Struggle to Convert Hinglish Words to Devanagari Script: The Challenge of Recognition | by Bholay Nath Singh | Medium, accessed on January 28, 2026, https://medium.com/@bholaynathsingh335619/why-pretrained-models-struggle-to-convert-hinglish-words-to-devanagari-script-the-challenge-of-28e01da9469e
+9. ai4bharat-transliteration - PyPI, accessed on January 28, 2026, https://pypi.org/project/ai4bharat-transliteration/
+10. ai4bharat/indic-parler-tts - Hugging Face, accessed on January 28, 2026, https://huggingface.co/ai4bharat/indic-parler-tts
+11. Indian Language TTS download | SourceForge.net, accessed on January 28, 2026, https://sourceforge.net/projects/tts-indianlang/
+12. rhasspy/piper: A fast, local neural text to speech system - GitHub, accessed on January 28, 2026, https://github.com/rhasspy/piper
+13. Choosing the Best Text-to-Speech Models: F5-TTS, Kokoro, SparkTTS, and Sesame CSM, accessed on January 28, 2026, https://www.digitalocean.com/community/tutorials/best-text-to-speech-models
+14. Kokoro-82M: The best TTS model in just 82 Million parameters | by Mehul Gupta - Medium, accessed on January 28, 2026, https://medium.com/data-science-in-your-pocket/kokoro-82m-the-best-tts-model-in-just-82-million-parameters-512b4ba4f94c
+15. accessed on January 28, 2026, https://modelscope.cn/models/OpenBMB/VoxCPM1.5#:~:text=VoxCPM%20is%20a%20novel%20tokenizer,life%20zero%2Dshot%20voice%20cloning.
+16. [2509.24650] VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning - arXiv, accessed on January 28, 2026, https://arxiv.org/abs/2509.24650
+17. VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning - GitHub, accessed on January 28, 2026, https://github.com/OpenBMB/VoxCPM
+18. Kokoro TTS Studio: Free Online Text-to-Speech Demo, accessed on January 28, 2026, https://unrealspeech.com/studio
+19. VOICES.md · hexgrad/Kokoro-82M at main - Hugging Face, accessed on January 28, 2026, https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md
+20. Kokoro TTS - a Hugging Face Space by rahul7star, accessed on January 28, 2026, https://huggingface.co/spaces/rahul7star/Kokoro-TTS-Hindi
+21. Kokoro vs Kokoro-ONNX for TTS CPU : r/LocalLLaMA - Reddit, accessed on January 28, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1modqv5/kokoro_vs_kokoroonnx_for_tts_cpu/
+22. VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning, accessed on January 28, 2026, https://openbmb.github.io/VoxCPM-demopage/
+23. VoxCPM 1.5: Tokenizer-Free TTS with Voice Cloning | by Mehul Gupta - Medium, accessed on January 28, 2026, https://medium.com/data-science-in-your-pocket/voxcpm-1-5-tokenizer-free-tts-with-voice-cloning-c63059b85882
+24. NeuTTS Air: Revolutionizing On-Device Text-to-Speech with Instant Voice Cloning - Medium, accessed on January 28, 2026, https://medium.com/data-science-in-your-pocket/neutts-air-revolutionizing-on-device-text-to-speech-with-instant-voice-cloning-df3aadebc5cc
+25. ai4bharat/indic-parler-tts · Inference speed - Hugging Face, accessed on January 28, 2026, https://huggingface.co/ai4bharat/indic-parler-tts/discussions/10
+26. [Inference Speed] How we can shorten the inference time per generation? · Issue #86 · huggingface/parler-tts - GitHub, accessed on January 28, 2026, https://github.com/huggingface/parler-tts/issues/86
+27. edge-tts - PyPI, accessed on January 28, 2026, https://pypi.org/project/edge-tts/
+28. DeepSeek-OCR vs Tesseract (2025): Real-World OCR Comparison Guide - Skywork.ai, accessed on January 28, 2026, https://skywork.ai/blog/ai-agent/deepseek-ocr-vs-tesseract-2025-comparison/
+29. global-hotkeys - PyPI, accessed on January 28, 2026, https://pypi.org/project/global-hotkeys/

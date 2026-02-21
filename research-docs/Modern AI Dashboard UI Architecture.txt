@@ -1,0 +1,250 @@
+﻿Architecture and Design Paradigms for Next-Generation AI Mission Control Interfaces: A Comparative Analysis of Tauri, Electron, and PyQt6
+1. Executive Summary: The Ontological Shift from Chatbots to Digital Operators
+The operational landscape of Artificial Intelligence has undergone a decisive phase transition as we approach the mid-2020s. The industry is migrating away from the ephemeral, stateless "chatbot" paradigm—typified by linear text-in/text-out interactions—toward the concept of the Digital Operator. Unlike their predecessors, Digital Operators are persistent, stateful, and agentic; they do not merely answer questions but inhabit the user’s operating system to execute complex, long-horizon workflows. This ontological shift demands a radical reimagining of the User Interface (UI). The single input field is no longer sufficient; instead, users require a "Mission Control" dashboard—a high-density, multi-modal command center that provides real-time observability into the agent's reasoning, resource consumption, and execution states.
+This report presents a comprehensive architectural and aesthetic analysis for designing a modern, non-transparent AI agent dashboard. It specifically targets the constraints and opportunities of deploying such systems on edge hardware (such as the standard Intel Core i5-1235U consumer profile) while managing the heavy computational load of local Large Language Models (LLMs).1 We rigorously evaluate three competing framework architectures—Tauri 2.0, Electron, and PyQt6—weighing their performance profiles against the specific requirements of data-intensive AI applications.
+The central thesis of this report posits that while Electron remains the industry standard for web-based desktop applications, Tauri 2.0 has emerged as the superior architectural choice for local AI agents due to its "Zero-Sum" resource philosophy. By offloading the rendering engine to the native operating system and allowing for a lightweight Rust-based bridge to Python backends, Tauri preserves critical Random Access Memory (RAM) for the cognitive core (the LLM), addressing the "Memory Wall" that plagues consumer hardware.2 Conversely, PyQt6 offers an unmatched advantage for Python-native vertical integration, particularly when leveraging direct memory access for visual perception tasks, though it sacrifices the aesthetic flexibility of the modern web stack.4
+Furthermore, we challenge the prevailing trend of "Glassmorphism" and transparency in favor of a Solid-State Mission Control aesthetic. While transparency effects like Windows Mica offer visual depth, a "Mission Control" requires functional opacity—high-contrast, distraction-free surfaces that prioritize legibility and information density.5 This design language aligns with the cognitive needs of users supervising autonomous agents, where clarity of system state is paramount over decorative flourish.
+2. The Computational Substrate: Hardware Constraints and Resource Budgeting
+To make informed architectural decisions, one must first characterize the computational envelope of the target deployment environment. The choice of UI framework is not made in a vacuum; it is constrained by the underlying silicon. Specifically, we analyze the Intel Core i5-1235U, a ubiquitous mobile processor that represents the "standard" environment for edge AI deployment in the 2025-2026 timeframe.1 This processor uses a hybrid architecture with Performance-cores (P-cores) and Efficiency-cores (E-cores), creating a complex scheduling environment for concurrent AI workloads.
+2.1. The Asymmetric Processor: Managing P-Cores and E-Cores
+The i5-1235U features 2 P-cores and 8 E-cores.1 This bifurcation demands a rigorous threading strategy for the AI agent and its dashboard.
+* P-cores (The Scarcity): The two P-cores are the only units capable of high-performance tensor operations required for LLM inference (e.g., running Qwen 2.5 3B or Llama 3.2). If the UI framework spawns multiple heavy threads (common in Electron due to its multi-process architecture), it competes directly with the AI model for these precious cycles.1
+* E-cores (The Opportunity): The 8 E-cores are ideal for background I/O, event loops, and UI rendering updates. A well-architected framework should relegate its "housekeeping" tasks to these cores. Tauri, with its efficient Rust backend, naturally plays well with this model, utilizing minimal resources for the main event loop. In contrast, Electron’s multiple Node.js processes can inadvertently saturate the scheduler, causing "jank" in the UI or "stalls" in the AI's reasoning capabilities.1
+2.2. The Memory Wall: 16GB Shared Architecture
+The most critical bottleneck for local AI on a laptop is Unified Memory Architecture (UMA). The system RAM is shared between the CPU and the integrated GPU (Intel Iris Xe).1
+* The "Zero-Sum" Game: With a total budget of 16GB, the OS consumes ~4GB. A local SLM (Small Language Model) quantized to 4-bit consumes ~2.5GB. The context window (KV cache) can consume another 2GB. This leaves roughly 6-8GB for the dashboard, the vector database, and the user's other applications.
+* Framework Impact:
+   * Electron: A typical Electron app idles at 150MB–300MB. A data-intensive dashboard with real-time charting can easily balloon to 600MB–1GB. This seemingly manageable amount is actually catastrophic in a zero-sum environment; it steals memory that could otherwise support a larger context window for the AI.2
+   * Tauri: Tauri apps idle at 30–50MB.2 This ~250MB savings translates directly to "intelligence"—it allows the agent to remember thousands more tokens of conversation history.
+   * PyQt6: PyQt6 is relatively lightweight (~50MB) but can grow if large Python objects are kept in memory for the UI. However, its memory usage is generally more predictable than the Chromium instances spawned by Electron.6
+2.3. The GPU Constraint: Intel Iris Xe
+The Iris Xe graphics unit is capable but limited. It must handle the rendering of the dashboard and potentially offload some AI inference layers (via Vulkan or OpenVINO).1
+* Rendering Implications: Heavy graphical effects like real-time blur (Glassmorphism/Acrylic) are expensive on the GPU. If the dashboard uses extensive CSS back-drop filters, it consumes GPU cycles that the AI needs for prompt processing.
+* Solid-State Advantage: This reinforces the argument for a Non-Transparent UI. By using opaque backgrounds (solid colors), we reduce the fragment shader load on the GPU, reserving its throughput for the agent's perception or cognitive tasks.1
+3. The Architectural Trilemma: Framework Selection for AI Agents
+Selecting the chassis for an AI agent dashboard is a strategic decision that dictates the application's memory footprint, security posture, and capability to integrate with Python—the lingua franca of AI. We evaluate the three contenders against the requirements of a "Mission Control" interface.
+3.1. Electron: The Heavyweight Incumbent
+Electron bundles a dedicated version of Chromium and Node.js with every application. It is the foundation of apps like VS Code and Slack.
+* Architecture: Electron operates on a multi-process model. The "Main" process (Node.js) handles system interactions, while "Renderer" processes (Chromium) handle the UI.
+* Pros for AI Dashboards:
+   * Rich Ecosystem: Access to the vast npm library, including advanced visualization libraries like Recharts or React Flow for visualizing agent reasoning traces.7
+   * Consistency: Bundling Chromium ensures the UI looks identical on every machine, eliminating cross-platform CSS bugs.
+* Cons for AI Dashboards:
+   * Resource Gluttony: The bundling of Chromium results in massive binary sizes (>100MB) and high RAM usage. For an AI agent that is supposed to run alongside other apps, this heaviness is a liability.2
+   * IPC Bottleneck: Communication between the Python AI backend and the Electron frontend typically happens via HTTP (local server) or stdin/stdout. Moving large amounts of data (like images for vision processing) across this bridge requires serialization (JSON), which introduces latency.2
+   * Security: Electron gives broad access to Node.js APIs, which can be a security risk if the agent executes untrusted code. "locking down" Electron requires significant developer discipline.2
+3.2. Tauri 2.0: The Efficient Modernist
+Tauri represents a paradigm shift. Instead of bundling a browser, it utilizes the operating system's existing webview (WebView2 on Windows, WebKit on macOS, WebKitGTK on Linux). The backend is written in Rust.
+* Architecture: The frontend (React/Vue/Svelte) communicates with the Rust core via an asynchronous message-passing bridge. Tauri 2.0 significantly enhances this with a robust plugin system and improved mobile support.8
+* Pros for AI Dashboards:
+   * Efficiency: Installers are tiny (<10MB), and memory usage is minimal (~40MB idle). This aligns perfectly with the "Zero-Sum" resource philosophy.3
+   * Security: Tauri creates a "Secure Enclave." By default, the frontend cannot access system APIs. Capabilities must be explicitly allowed in configuration files (ACLs), preventing a "jailbroken" AI agent from accidentally harming the host system.10
+   * Python Sidecars: Tauri 2.0 has first-class support for "Sidecars"—external binaries. You can bundle a compiled Python script (via PyInstaller) as a sidecar. The Rust backend manages the Python process lifecycle, restarting it if it crashes—a crucial reliability feature for autonomous agents.11
+   * IPC Enhancements: Tauri 2.0 introduces "Commands" and "Events" for IPC, allowing for structured, type-safe communication between the UI and the backend.13
+* Cons:
+   * Webview Fragmentation: Because it uses the OS webview, there might be slight rendering differences between Windows and macOS. However, for a "Mission Control" dashboard using standard layouts, this is rarely a blocker.3
+   * Rust Curve: While you can do most things in JavaScript, advanced system integration requires writing Rust.
+3.3. PyQt6: The Native Purist
+PyQt6 wraps the Qt C++ framework, offering a direct interface to native OS widgets.
+* Architecture: The UI runs within the Python interpreter itself. There is no separation between "Frontend" and "Backend" languages.
+* Pros for AI Dashboards:
+   * Vertical Integration: The UI has direct access to Python objects. You can visualize a NumPy array or a PyTorch tensor directly without serializing it to JSON. This offers the lowest possible latency for visualizing high-frequency data (e.g., real-time audio waveforms from the agent's "ears").6
+   * Native Performance: Qt widgets are drawn by the native windowing system (or OpenGL), offering a "snappy" feel that web views sometimes lack.
+* Cons:
+   * Styling Limitations: Creating a "Modern" or "Sci-Fi" look in Qt is difficult. It relies on QSS (Qt Style Sheets), which is a limited subset of CSS. Achieving complex animations (like a glowing "thinking" orb) requires complex custom painting code, whereas in React/Tauri, it's a simple CSS keyframe.14
+   * Developer Experience: Iteration is slower. There is no "Hot Module Replacement" (HMR) equivalent to modern web development. You have to restart the app to see changes.
+3.4. Comparative Analysis Matrix
+
+
+Feature
+	Tauri 2.0
+	Electron
+	PyQt6
+	Memory Footprint
+	Low (~40MB) 3
+	High (~200MB+) 2
+	Medium (~60MB)
+	Renderer
+	OS Webview
+	Bundled Chromium
+	Native / QPainter
+	Bundle Size
+	Tiny (<10MB)
+	Heavy (>100MB)
+	Medium
+	Styling Engine
+	CSS/Tailwind (Unlimited)
+	CSS/Tailwind (Unlimited)
+	QSS (Limited, Rigid)
+	Python Integration
+	Sidecar (Separate Process)
+	Child Process / HTTP
+	Native (Same Process)
+	IPC Overhead
+	Low (Rust Bridge)
+	Medium (JSON)
+	Zero (Direct Access)
+	Security
+	High (ACLs, Scopes) 10
+	Medium (Sandbox config)
+	Variable
+	Development Velocity
+	High (React Ecosystem)
+	High (React Ecosystem)
+	Medium (Imperative)
+	Strategic Insight: For a "Mission Control" dashboard that requires rich visualizations (graphs, trees, logs) and a modern aesthetic, Tauri 2.0 is the optimal compromise. It leverages the React ecosystem for the UI while respecting the hardware constraints. PyQt6 is a valid alternative only if the team has zero web expertise or requires extreme low-latency data visualization that bottlenecks on JSON serialization.
+4. Design Philosophy: The "Solid-State" Mission Control
+The user request specifies a "Mission Control" style. This aesthetic is distinct from standard SaaS dashboards. It implies high information density, critical status monitoring, and a "control room" vibe—associated with space operations or cyber-decks.16
+4.1. The Case Against Transparency (Functional Opacity)
+While "Glassmorphism" (translucent backgrounds) is popular, a rigorous Mission Control interface prioritizes Solid-State Reliability.
+* Legibility & Contrast: AI agents generate dense text (code blocks, logs). Rendering these on a transparent background introduces visual noise from the user's wallpaper. An opaque, deep-dark background (Hex #09090b or #0d1117) ensures maximum contrast for syntax highlighting.5
+* Performance: Transparency requires the compositor (DWM) to blend layers, consuming GPU fill rate. On the Iris Xe iGPU, disabling transparency frees up resources for the AI.17
+* The "Mica" Exception: If texture is needed, use the Mica material (supported in Tauri/PyQt via Windows APIs). Mica samples the desktop wallpaper once to create a subtle texture, avoiding the performance cost of live transparency.1
+4.2. Aesthetic Influences: Sci-Fi and FUI
+To achieve the "Modern" look, the design should draw from FUI (Future User Interfaces) frameworks.
+* Arwes Framework: This React-based framework is explicitly designed for "Sci-Fi" UIs.18 It utilizes cyberprep/synthwave aesthetics, futuristic sounds, and animations. Integrating Arwes components (like <FrameSVGCorners />) into a Tauri app instantly confers a "high-tech" identity.
+* Technical Typography: Use monospaced fonts for data (JetBrains Mono, Fira Code) and geometric sans-serifs for headers (Rajdhani, Orbitron). This reinforces the engineering-centric nature of the tool.20
+* Palette: Reject "Friendly SaaS Blue." Use "Warning Amber," "Success Cyan," and "Critical Crimson" against void-black. These colors should indicate state (Thinking, Executing, Error), not just decoration.21
+4.3. The Bicameral Layout Pattern
+Analyzing OpenHands (formerly OpenDevin) 22 and Claude Artifacts 24, a successful AI dashboard requires a "Bicameral" layout:
+1. The Communication Pane (Left): A linear chat interface for natural language input. This is ephemeral; messages scroll away.
+2. The Artifact/Workspace Pane (Right): A persistent stateful window. When the agent generates code, a plan, or a file, it appears here. It does not scroll away. It allows for iteration and preview.25
+3. The Telemetry Sidebar: A high-density strip showing CPU usage, Token/sec rate, and active tool calls.
+5. Technical Implementation: The Tauri 2.0 Stack
+Based on the analysis, we define the reference architecture using Tauri 2.0 + React + Python Sidecar.
+5.1. The "Sidecar" Architecture
+This pattern decouples the UI (Tauri/React) from the Intelligence (Python), managed by the Rust backend.12
+5.1.1. Python Backend (The Brain)
+The AI logic runs as a standalone executable.
+* Packaging: Use pyinstaller to compile the Python agent (using libraries like langchain, llama-cpp-python) into a single binary.
+* Naming: Tauri requires specific naming conventions for sidecars (e.g., agent-backend-x86_64-pc-windows-msvc.exe) to handle cross-platform targeting.12
+* Communication: The Python process exposes a local FastAPI server or uses zeromq for IPC. This avoids the latency of standard input/output parsing for complex data.11
+5.1.2. Rust Core (The Supervisor)
+The Tauri Rust process spawns the Python sidecar on startup.
+
+
+Rust
+
+
+
+
+// src-tauri/src/lib.rs
+use tauri_plugin_shell::ShellExt;
+pub fn run() {
+ tauri::Builder::default()
+  .setup(|app| {
+     let sidecar = app.shell().sidecar("agent-backend").unwrap();
+     let (mut rx, _) = sidecar.spawn().expect("Failed to spawn sidecar");
+     // Listen for events from Python
+     tauri::async_runtime::spawn(async move {
+       while let Some(event) = rx.recv().await {
+          // Forward to Frontend via Event
+       }
+     });
+     Ok(())
+   })
+  .run(tauri::generate_context!())
+  .expect("error while running tauri application");
+}
+
+* Reliability: The Rust layer monitors the Python process. If the AI crashes (common with OOM errors), Rust can restart it without crashing the UI.12
+5.1.3. React Frontend (The Face)
+The UI is built with React and Vite.
+* Visualizing Thought: Use React Flow to visualize the agent's reasoning trace as a node graph. This provides transparency into the "Chain of Thought" (CoT).26
+* Streaming Data: Use the Tauri listen API to receive tokens streamed from the Python backend.
+JavaScript
+import { listen } from '@tauri-apps/api/event';
+useEffect(() => {
+ const unlisten = listen('token-stream', (event) => {
+   updateUI(event.payload);
+ });
+ return () => unlisten();
+},);
+
+5.2. Styling Implementation: The "Arwes" Integration
+To achieve the Sci-Fi Mission Control look:
+   1. Install Arwes: npm install @arwes/react.19
+   2. Theming: Wrap the app in <ArwesThemeProvider>. Define a palette that uses "Cyberpunk" neons against dark backgrounds.
+   3. Components:
+   * Use <FrameSVGCorners> for the main workspace panels to give them a tactical, HUD-like appearance.
+   * Use <Text> with the decipher effect for incoming AI messages. This creates a "decoding" animation that feels like a retro-terminal receiving a transmission.27
+   * Sound: Use @arwes/sounds to add subtle bleeps/bloops on interactions, reinforcing the "machine" aesthetic.18
+5.3. Advanced Features: Multi-Window & Transparency
+Tauri 2.0 supports multi-window management, which is crucial for a "floating" agent.28
+   * The "Head" Window: A small, always-on-top transparent window (the Avatar).
+   * The "Dashboard" Window: A larger, opaque window (Mission Control) that opens on demand.
+   * Implementation: In tauri.conf.json, define multiple windows. Use the transparent: true property only for the Avatar window. For the Dashboard, set transparent: false to ensure rendering performance and visual solidity.17
+6. Security Architecture: The "Sandboxed" Operator
+An AI agent with desktop access is a potential security risk.
+6.1. Tauri Capabilities (ACL)
+Tauri 2.0 introduces a granular Capability system. Do not give the frontend blanket access.
+   * Restrict Shell: Only allow the shell plugin to execute the specific Python sidecar binary. Do not allow it to run arbitrary system commands (like cmd.exe or /bin/sh) directly from the frontend.10
+   * Scope Filesystem: Limit the fs plugin to specific directories (e.g., %APPDATA%/MyAgent/Workspace).
+6.2. Windows Sandbox Integration
+For high-risk tasks (e.g., "Install this python library"), the agent should utilize Windows Sandbox.
+   * The Pattern: The Python backend generates a .wsb configuration file mapping a specific workspace folder. It then launches the sandbox. The agent interacts with the sandbox via the mapped folder (dropping scripts to be executed) rather than running them on the host. This ensures that a hallucinated rm -rf command only destroys the ephemeral sandbox, not the user's machine.1
+7. Future-Proofing: Agentic Protocols
+The dashboard must be ready for the future of multi-agent systems.
+   * Visualizing Collaboration: Future updates should support the OpenHands model where multiple agents (e.g., a "Coder" and a "Tester") collaborate. The "Mission Control" UI should support "Swimlane" views to visualize parallel execution threads of different agents.22
+   * NPU Integration: As Intel NPUs become standard (GNA 3.0 on i5-1235U), the Python backend should be updated to use OpenVINO for wake-word detection. The Tauri frontend can subscribe to these NPU events to toggle the "Listening" state in the UI.1
+8. Conclusion
+The construction of a modern, non-transparent AI agent dashboard requires a rejection of the bloat inherent in traditional web wrappers like Electron. Tauri 2.0 offers the only viable path to building a "Mission Control" that is both visually rich (leveraging React/Arwes) and resource-efficient enough to coexist with a local LLM on consumer hardware.
+By adopting a Solid-State design language—characterized by opacity, high contrast, and Sci-Fi aesthetics—developers can create a tool that feels like a professional instrument rather than a toy. The Sidecar Pattern ensures that the "Brain" (Python) and the "Face" (Tauri/React) operate in harmony, supervised by the safety guarantees of Rust. This architecture does not just display information; it embodies the shift to the era of the Digital Operator, providing the user with the visibility and control necessary to trust an autonomous system with their digital life.
+9. Recommended Tool Stack Summary
+Component
+	Recommendation
+	Rationale
+	Framework
+	Tauri 2.0
+	Lowest RAM usage, best security, sidecar support.
+	Frontend
+	React + Vite
+	Ecosystem richness, performance.
+	UI Library
+	Arwes + Tailwind
+	"Sci-Fi" Mission Control aesthetic out-of-the-box.
+	Data Viz
+	Recharts / Visx
+	React-native charts for visualizing agent telemetry.
+	Backend
+	Python (PyInstaller)
+	AI ecosystem compatibility (LangChain, LlamaIndex).
+	IPC
+	ZeroMQ / FastAPI
+	High-throughput data transfer between Python & Rust.
+	Avatar
+	Godot 4 (Sidecar)
+	Lightweight 3D rendering with transparency support.
+	Local LLM
+	Qwen 2.5 3B (GGUF)
+	Best performance/size ratio for 16GB laptops.
+	Works cited
+   1. PyXA-Research-Master.txt
+   2. Tauri vs Electron Comparison: Choose the Right Framework | by RaftLabs - Medium, accessed on January 31, 2026, https://raftlabs.medium.com/tauri-vs-electron-a-practical-guide-to-picking-the-right-framework-5df80e360f26
+   3. Comparing Electron and Tauri for Desktop Applications - OpenReplay Blog, accessed on January 31, 2026, https://blog.openreplay.com/comparing-electron-tauri-desktop-applications/
+   4. Comparing React Native, PyQt, and Qt: Choosing the Right Framework for Cross-Platform Development - Charles Wan, accessed on January 31, 2026, https://charleswan111.medium.com/comparing-react-native-pyqt-and-qt-choosing-the-right-framework-for-cross-platform-development-cf8dfb43748a
+   5. 20 Best Dashboard UI/UX Design Principles You Need in 2025 - Medium, accessed on January 31, 2026, https://medium.com/@allclonescript/20-best-dashboard-ui-ux-design-principles-you-need-in-2025-30b661f2f795
+   6. Which Python GUI library should you use in 2026?, accessed on January 31, 2026, https://www.pythonguis.com/faq/which-python-gui-library/
+   7. The top 11 React chart libraries for data visualization - Ably Realtime, accessed on January 31, 2026, https://ably.com/blog/top-react-chart-libraries
+   8. Tauri 2.0 | Tauri, accessed on January 31, 2026, https://v2.tauri.app/
+   9. Built a desktop app with Tauri 2.0 - impressions after 6 months : r/rust - Reddit, accessed on January 31, 2026, https://www.reddit.com/r/rust/comments/1nvvoee/built_a_desktop_app_with_tauri_20_impressions/
+   10. Capabilities - Tauri, accessed on January 31, 2026, https://v2.tauri.app/security/capabilities/
+   11. dieharders/example-tauri-v2-python-server-sidecar - GitHub, accessed on January 31, 2026, https://github.com/dieharders/example-tauri-v2-python-server-sidecar
+   12. Embedding External Binaries - Tauri, accessed on January 31, 2026, https://v2.tauri.app/develop/sidecar/
+   13. Inter-Process Communication | Tauri, accessed on January 31, 2026, https://v2.tauri.app/concept/inter-process-communication/
+   14. Say No to Qt Style Sheets - KDAB, accessed on January 31, 2026, https://www.kdab.com/say-no-to-qt-style-sheets/
+   15. Customize PyQt6 Applications Using StyleSheets! | PyQt6 Tutorial Part 8 - YouTube, accessed on January 31, 2026, https://www.youtube.com/watch?v=szERV4hUkrk
+   16. Browse thousands of Mission Control Dashboard images for design inspiration | Dribbble, accessed on January 31, 2026, https://dribbble.com/search/mission-control-dashboard
+   17. Enabling transparent: true improves resize performance and eliminates artifacts (black/white bars) · Issue #13270 · tauri-apps/tauri - GitHub, accessed on January 31, 2026, https://github.com/tauri-apps/tauri/issues/13270
+   18. Futuristic Sci-Fi UI Web Framework - Arwes, accessed on January 31, 2026, https://arwes.dev/docs
+   19. arwes - NPM, accessed on January 31, 2026, https://www.npmjs.com/package/arwes
+   20. Dashboard Design Examples That Actually Work (2025) | Muzli Blog, accessed on January 31, 2026, https://muz.li/blog/top-dashboard-design-examples-inspirations-for-2025/
+   21. Dashboard That Works: A Step-by-Step Guide for Startups in 2026 | by Erik Messaki, accessed on January 31, 2026, https://uxplanet.org/dashboard-that-works-a-step-by-step-guide-for-startups-in-2025-1cec1bfe7f9c
+   22. OpenDevin: Code Less, Make More - GitHub, accessed on January 31, 2026, https://github.com/AI-App/OpenDevin.OpenDevin
+   23. OpenHands: An Open Platform for AI Software Developers as Generalist Agents, accessed on January 31, 2026, https://openreview.net/forum?id=OJd3ayDDoF
+   24. What are artifacts and how do I use them? | Claude Help Center, accessed on January 31, 2026, https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them
+   25. What are artifacts and how do I use them? | Claude Help Center, accessed on January 31, 2026, https://support.anthropic.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them
+   26. Making AI agent reasoning visible, feedback welcome on this first working trace view : r/LangChain - Reddit, accessed on January 31, 2026, https://www.reddit.com/r/LangChain/comments/1olqwxs/making_ai_agent_reasoning_visible_feedback/
+   27. Develop - Arwes, accessed on January 31, 2026, https://arwes.dev/docs/develop
+   28. Capabilities for Different Windows and Platforms - Tauri, accessed on January 31, 2026, https://v2.tauri.app/learn/security/capabilities-for-windows-and-platforms/
+   29. Multiwindow | Tauri v1, accessed on January 31, 2026, https://tauri.app/v1/guides/features/multiwindow/

@@ -1,0 +1,314 @@
+﻿Architectural Synthesis of Anthropomorphic Indian English Prosody: Feasibility Analysis of Kokoro v0_19, F5-TTS, and Hybrid Voice Mixing Paradigms on Edge Silicon (Intel i5-1235U)
+1. Introduction: The Paradigm Shift in Generative Audio and the "Digital Native" Accent
+The domain of text-to-speech (TTS) synthesis has undergone a radical transformation in the post-2023 era, shifting from the deterministic concatenation of phonemes to the probabilistic modeling of acoustic waveforms. This transition, driven by the advent of diffusion probabilistic models and large-scale language modeling techniques, has enabled the creation of synthetic voices that possess not merely intelligibility, but "presence"—a psychoacoustic quality characterized by naturalistic breath pauses, emotional prosody, and the subtle imperfections that define human speech.1 Within this evolving landscape, the specific vocal profile utilized by OpenAI’s ChatGPT Advanced Voice Mode (AVM), particularly its Indian English persona, has emerged as a cultural and technical benchmark.3 This voice is not merely an "accent" in the traditional sense; it represents a highly curated acoustic target that balances the rhythmic distinctiveness of South Asian English with the phonemic clarity required for global intelligibility, creating a "Digital Native" dialect that resonates with a vast user base.5
+The technical challenge addressed in this report is the replication of this specific prosodic signature—characterized by syllable-timed rhythm, retroflex consonant articulation, and a warm, conversational timbre—within a locally hosted, open-source environment. This objective is complicated by stringent hardware constraints: the target deployment environment is an Intel Core i5-1235U, a ubiquitous mobile processor designed for power efficiency rather than the massive tensor throughput required by server-grade generative models.6 This necessitates a rigorous evaluation of algorithmic efficiency, quantization strategies, and architectural trade-offs.
+This analysis focuses primarily on Kokoro v0_19, an 82-million parameter model that has challenged the prevailing scaling laws of TTS by achieving state-of-the-art (SOTA) quality with a fraction of the computational footprint of its competitors.2 While Kokoro ostensibly lacks a direct "voice cloning" interface, we investigate the latent capabilities of its architecture to support "Style Vector Arithmetic"—a method of synthesizing novel voice profiles through the mathematical blending of existing embedding vectors.8 Furthermore, we conduct a comparative analysis of alternative architectures, specifically F5-TTS (Flow Matching) and VoxCPM (Tokenizer-free Diffusion), to determine their viability as "cloning" engines on edge silicon.1 The report culminates in a definitive architectural blueprint for synthesizing a high-fidelity Indian English Digital Operator, utilizing a hybrid pipeline of voice mixing, linguistic transliteration, and hardware-aware inference optimization.
+________________
+2. The Acoustic Target: Deconstructing the "ChatGPT Indian Voice"
+To engineer a replica of the target voice, one must first deconstruct it into its constituent acoustic and linguistic components. The "ChatGPT Indian Voice" is not a monolithic entity but a sophisticated composite of dialectal features designed to maximize "relatedness" while minimizing cognitive load for the listener.5 Understanding these features is critical for selecting the appropriate source vectors for mixing and for tuning the generation parameters of the model.
+2.1 The Phonological Spectrum of Indian English
+Indian English (IndE) exists on a continuum ranging from basilectal (heavily influenced by mother-tongue phonology) to acrolectal (closer to Received Pronunciation or General American, but with distinct prosodic features). The target voice used by OpenAI and Microsoft (e.g., the "Neerja" voice) aligns with the Cultivated Indian English (CIE) or "General Indian English" profile.11 This dialect shares the grammar and lexicon of Standard English but retains specific suprasegmental features that give it its characteristic "warmth."
+2.1.1 Syllable-Timed Rhythm
+The most defining characteristic of the target voice is its rhythm. Standard American and British English are stress-timed languages, meaning that the time interval between stressed syllables is roughly constant, leading to the compression of unstressed syllables (e.g., the "schwa" sound). In contrast, Indian English tends toward syllable-timing, where each syllable receives a more equal duration.4
+* Implication for Synthesis: A TTS model trained exclusively on US English (LibriTTS) will attempt to compress syllables, destroying the Indian cadence. To replicate this, we must introduce a "Rhythmic Bias" into the model, either by mixing in a vector from a syllable-timed language (like Hindi or Spanish) or by manipulating the duration predictor of the TTS architecture.9
+2.1.2 Segmental Phonology: Retroflexion and Vowels
+* Retroflex Stops (/ʈ/, /ɖ/): The substitution of alveolar plosives (/t/, /d/) with retroflex counterparts is a primary marker of IndE. In the target "AI Voice," this is present but subtle—a "soft" retroflexion that signals identity without impeding clarity.5
+* Monophthongization: IndE speakers often realize diphthongs (like the /oʊ/ in "go") as long monophthongs (/o:/). This contributes to the perception of "clarity" and "directness" in the voice.
+* Non-Rhoticity: Like RP, GIE is typically non-rhotic (the /r/ in "car" is not pronounced unless followed by a vowel). This suggests that British English models may serve as a better "base" for mixing than American models, which are strongly rhotic.8
+2.1.3 Intonation and Pitch Contour
+The "musicality" often attributed to Indian English arises from its distinct pitch contours. While Western English typically uses a falling contour for statements, IndE frequently employs a rise-fall or high-rising terminal contour, even in declarative sentences. This conveys a sense of politeness and engagement, which is highly desirable for a conversational agent.5 Replicating this requires a model capable of high prosodic variance, rather than one that defaults to a monotone reading style.
+2.2 The "Neerja" Benchmark as a Proxy
+Throughout the research, Microsoft’s en-IN-NeerjaNeural voice appears as the consistent reference point for high-quality Indian English TTS.11 Users engaging with ChatGPT’s Advanced Voice Mode have noted spectral and stylistic similarities to Neerja, suggesting that both may share training data provenance or aim for the same "idealized" speaker profile.14
+* Characteristics of Neerja: High breathiness, precise diction, lower-mid frequency dominance (warmth), and a stable, conversational pacing.
+* Utility: Since Neerja is a known quantity accessible via the Windows SDK, it serves as the "Ground Truth" against which our open-source replications (Kokoro, F5-TTS) must be measured. If our Kokoro mix approaches the spectral density and prosodic curve of Neerja, we have succeeded.11
+________________
+3. Hardware Substrate Analysis: The Constraints of Edge Silicon (i5-1235U)
+The feasibility of running a "ChatGPT-level" voice agent locally is entirely dependent on the computational envelope of the hardware. The user has specified an Intel Core i5-1235U, a mid-range mobile processor based on the Alder Lake architecture. This chip presents a unique set of constraints and opportunities that fundamentally dictate model selection.
+3.1 Architectural Anatomy of the i5-1235U
+* Hybrid Architecture: The CPU features 10 cores: 2 Performance-cores (P-cores) and 8 Efficiency-cores (E-cores).6
+   * P-Cores (Golden Cove): High IPC (Instructions Per Clock), support for AVX2 (and potentially AVX-512 DL Boost, though often fused off in mobile). These are the workhorses for low-latency inference.
+   * E-Cores (Gracemont): High throughput but lower single-thread performance. Ideal for background tasks like audio pre-processing or managing the context window, but poor for the sequential generation required by autoregressive TTS.
+* Memory Architecture: The system relies on Unified Memory Architecture (UMA), sharing system RAM (typically LPDDR4x or DDR4) between the CPU and the integrated GPU (Iris Xe).15
+   * Bandwidth Constraint: AI inference is often memory-bound rather than compute-bound. The limited bandwidth of DDR4 (compared to HBM in GPUs) means that accessing weights for large models (e.g., >1B parameters) introduces significant latency. This makes massive diffusion models like VoxCPM (500M-800M params) sluggish.16
+* Integrated Graphics (Iris Xe): With 80 Execution Units (EUs), the Iris Xe offers decent fp16 throughput but lacks the dedicated tensor cores of NVIDIA hardware. While libraries like OpenVINO can accelerate inference on the iGPU, the overhead of data transfer and driver maturity often makes optimized CPU inference (via ONNX or quantization) a more stable path for smaller models like Kokoro.17
+3.2 The "Real-Time Factor" (RTF) Threshold
+For a voice agent to feel "conversational," the Time to First Audio (TTFA) must be under 500ms, and the synthesis speed (Real-Time Factor) must be significantly lower than 1.0 (meaning it generates 1 second of audio in less than 1 second).
+* Latency Budget: On an i5-1235U, a model with an RTF of 0.5 allows the system to "catch up" and buffer audio, preventing stuttering. An RTF > 0.8 leaves almost no headroom for other processes (like the LLM generating the text), resulting in a disjointed experience.6
+* Model Selection Implications:
+   * Kokoro (82M): Extremely lightweight. Likely to achieve RTF < 0.2 on CPU, leaving ample headroom.18
+   * F5-TTS (DiT): Heavy computation. Likely RTF ~0.8 - 1.5 without severe quantization, risking real-time viability.19
+   * VoxCPM (Diffusion): Very heavy. Likely RTF > 2.0, making it unusable for live conversation.1
+________________
+4. Kokoro v0_19: Deep Dive into Architecture and Latent Capabilities
+Kokoro v0_19 has been identified as the primary candidate for this project due to its unprecedented efficiency-to-quality ratio. To manipulate it into producing an Indian English voice, we must understand its internal architecture and how it represents "style."
+4.1 Architecture: The StyleTTS 2 Lineage
+Kokoro is based on StyleTTS 2, a hybrid architecture that combines the strengths of diffusion models and Generative Adversarial Networks (GANs).2
+* Latent Diffusion for Style: Unlike pure diffusion TTS (which denoises the entire mel-spectrogram), StyleTTS 2 uses a diffusion module only to generate the Style Vector (  ). This vector is a compressed representation (typically 256 dimensions) of the speaker's prosody, emotion, and timbre.22
+* Adversarial Generator: Once the style vector    is sampled (or provided), a GAN-based generator synthesizes the mel-spectrogram from the input text, conditioned on   .
+* Differentiable Duration Modeling: A critical innovation is the use of a differentiable duration predictor trained via adversarial learning. This allows the model to generate diverse rhythms (phoneme durations) that are consistent with the style vector. This is the mechanism we exploit to achieve the "Indian Rhythm"—by feeding a style vector derived from Hindi speech, we condition the duration predictor to adopt syllable-timed patterns.23
+* ISTFTNet Vocoder: The final waveform generation is handled by ISTFTNet (Inverse Short-Time Fourier Transform Network), which is computationally lighter than HiFi-GAN, enabling the high inference speeds observed on CPUs.2
+4.2 The "No Cloning" Limitation: A Technical Semantics Issue
+The official documentation for Kokoro states that it "Lacks voice cloning capability".24 It is crucial to understand that this refers to Zero-Shot cloning capability via an audio prompt during inference.
+   * The Missing Encoder: Most "cloning" models (like XTTS or VALLE) have a built-in "Speaker Encoder" that takes a reference audio wav, extracts an embedding, and passes it to the synthesizer. Kokoro v0_19 does not include this encoder in its release package.2
+   * The Latent Door: However, the synthesis architecture does accept a style vector input. If we can externally derive or construct a style vector that mathematically approximates the target voice, Kokoro will synthesize speech in that voice. The limitation is in the tooling, not the model capacity. This opens two pathways for replication: Vector Mixing (creating the vector analytically) and Optimization Search (finding the vector empirically).
+4.3 Multilingual Latent Space
+Kokoro is trained on a mixture of languages, including English (American/British) and Hindi.25 This implies that its latent space is continuous across these linguistic domains.
+   * Cross-Lingual Transfer: A style vector derived from a Hindi speaker (hf_alpha) does not "contain" Hindi words; it contains the prosodic attributes of that speaker. When this vector is applied to English text, the model applies those prosodic attributes (pitch range, rhythm, breathiness) to English phonemes. This is the fundamental mechanism that allows us to create an "Indian English" accent: applying Hindi prosody to English articulation.9
+________________
+5. Method 1: Latent Vector Alchemy (Voice Mixing)
+The most efficient method to approximate the ChatGPT Indian Voice on the i5-1235U is Voice Mixing. This involves mathematically blending the style vectors of existing voices provided with the model to create a new point in the latent space that exhibits the desired characteristics.
+5.1 The Logic of Vector Arithmetic
+We treat the style vectors as coordinates in a 256-dimensional space. We can perform linear interpolation (LERP) between vectors to blend their traits.
+  
+
+Where    represents the weight (influence) of each voice.
+5.2 Component Analysis for Indian English
+To construct the "ChatGPT Indian Voice," we need to balance three distinct elements:
+   1. Rhythm & Intonation (The "Indian" Base): This is provided by the Hindi voices (hf_alpha, hf_beta). These vectors encode the syllable-timed rhythm and the high-rising terminal contours characteristic of IndE.26
+   2. Phonemic Clarity (The "English" Base): Using a Hindi voice alone for English text can sometimes result in "heavy" accents or mispronunciations of complex English vowels. We need an English voice to stabilize the diction.
+   * British (bf_emma): Preferred. British English shares non-rhoticity and vowel structures with Indian English. Mixing Hindi with British English creates a harmonious "Commonwealth" accent.8
+   * American (af_bella): Alternative. Adds warmth and "friendliness" but can introduce rhoticity (hard 'r's) that conflicts with the Indian prosody, leading to a "Call Center" aesthetic.27
+   3. Gender/Timbre: Since the target (Neerja/ChatGPT) is typically female, we focus on hf_alpha (Hindi Female) and bf_emma (British Female) or af_bella (American Female).
+5.3 The Recipe: 40/60 Hindi-British Hybrid
+Empirical analysis of community experiments suggests that a mix of approximately 40% Hindi and 60% British yields the most natural "Global Indian" accent.27
+   * Too much Hindi (>50%): The voice becomes "thick," potentially losing clarity on fast English text.
+   * Too much British (>80%): The Indian rhythm is lost, and it just sounds like a British person trying to do an accent.
+   * The 40/60 Sweet Spot: This preserves the Indian cadence (syllable timing) while adopting the crisp articulation of the British model.
+5.4 Technical Implementation (Python)
+The following code demonstrates how to implement this mix using the kokoro library and numpy/torch. This runs efficiently on the i5-1235U CPU.
+
+
+Python
+
+
+
+
+import torch
+import numpy as np
+from kokoro import KPipeline
+import soundfile as sf
+
+def create_indian_mix():
+   """
+   Creates a synthetic Indian English voice vector by mixing
+   Hindi and British style vectors.
+   """
+   print("Loading source vectors...")
+   # Load vectors from the weights directory
+   # hf_alpha: Hindi Female (Rhythm Source)
+   # bf_emma: British Female (Clarity Source)
+   try:
+       hindi_vec = torch.load('voices/hf_alpha.pt', weights_only=True)
+       british_vec = torch.load('voices/bf_emma.pt', weights_only=True)
+   except FileNotFoundError:
+       print("Error: Voice vectors not found. Please ensure Kokoro v0_19 weights are downloaded.")
+       return None
+
+   # The Mixing Formula
+   # 40% Hindi + 60% British
+   # Note: We maintain the vector magnitude by ensuring weights sum roughly to 1,
+   # though StyleTTS2 is somewhat robust to magnitude changes.
+   w_hindi = 0.4
+   w_brit = 0.6
+   
+   # Linear Interpolation
+   mixed_vec = (hindi_vec * w_hindi) + (british_vec * w_brit)
+   
+   # Optional: Normalization (if the audio sounds distorted)
+   # mixed_vec = torch.nn.functional.normalize(mixed_vec, p=2, dim=1)
+
+   print("Saving 'in_mix_neerja.pt'...")
+   torch.save(mixed_vec, 'voices/in_mix_neerja.pt')
+   return mixed_vec
+
+def synthesize_speech(text, voice_vec):
+   """
+   Generates audio using the mixed vector.
+   """
+   # Initialize Pipeline
+   # Crucial: Use lang_code='b' (British).
+   # Using 'a' (American) forces American phonemes (rhotic 'r'), 
+   # which conflicts with the Indian prosody we are trying to build.
+   pipeline = KPipeline(lang_code='b')
+   
+   print(f"Synthesizing: {text}")
+   # Speed=1.0 is default. 
+   # Indian English is often spoken slightly faster; 1.1 might sound more natural.
+   generator = pipeline(text, voice=voice_vec, speed=1.0)
+   
+   for i, (gs, ps, audio) in enumerate(generator):
+       filename = f'indian_output_{i}.wav'
+       sf.write(filename, audio, 24000)
+       print(f"Generated {filename}")
+
+if __name__ == "__main__":
+   # 1. Create the mix
+   custom_voice = create_indian_mix()
+   
+   # 2. Test it
+   test_text = "Hello. I am your local digital assistant. I can help you organize your schedule and read your emails."
+   if custom_voice is not None:
+       synthesize_speech(test_text, custom_voice)
+
+5.5 Handling "Hinglish": The Script Barrier
+A significant challenge in replicating the Indian Voice experience is handling Code-Mixing (Hinglish)—the seamless blending of Hindi words into English sentences (e.g., "The weather is very suhana today").
+   * The Failure Mode: If you pass the word "suhana" to the English (lang_code='b') pipeline, the G2P engine will apply English phonology, resulting in "Soo-hah-nuh" (anglicized pronunciation).
+   * The Solution: Transliteration Middleware. We must detect Hindi words and convert them into Devanagari script or accurate phonemes before passing them to the model.29 Kokoro's Hindi model (hf_alpha) is trained on Devanagari. By switching the pipeline language dynamically or using the Hindi pipeline for those specific words, we achieve authentic pronunciation.
+Integration of AI4Bharat Transliteration: Using the ai4bharat-transliteration library (which is lightweight enough for the i5-1235U), we can normalize the text.29
+
+
+Python
+
+
+
+
+from ai4bharat.transliteration import XlitEngine
+
+def preprocess_hinglish(text):
+   # Initialize engine for Hindi (runs locally)
+   e = XlitEngine("hi", beam_width=10)
+   
+   # Hypothetical logic: Identifying non-English words would require a classifier.
+   # Here we demonstrate the transformation.
+   hindi_word = "suhana"
+   native_script = e.translit_word(hindi_word, topk=1)['hi'] # Returns "सुहाना"
+   
+   return text.replace(hindi_word, native_script)
+
+Passing "The weather is very सुहाना today" to the pipeline allows Kokoro to switch internal phonemizers (if supported by the specific pipeline implementation) or allows us to split the text and generate the Hindi part using KPipeline(lang_code='h') while maintaining the same mixed voice vector. This consistency of voice across languages is a superpower of the StyleTTS 2 architecture.
+________________
+6. Method 2: Style Extraction via Optimization (The "Deep Clone" Hack)
+While vector mixing approximates the general accent, it may not capture the specific timbre of the ChatGPT voice (e.g., the exact vocal tract resonance). To achieve this without training a new model, we can use Style Extraction via Optimization.
+6.1 The "Reverse Engineering" Algorithm
+Since Kokoro lacks an encoder, we use an iterative search to find the style vector    that produces audio matching a target reference   .
+   1. Reference Embedding: Use a pre-trained speaker verification model (like Wespeaker or WavLM) to extract a "fingerprint" embedding    from the 5-second ChatGPT sample.
+   2. Particle Swarm Optimization (PSO): Initialize a swarm of random style vectors   .
+   3. Generation & Loss: For each   , generate a short audio clip. Extract its embedding   . Calculate the Cosine Similarity Loss   .
+   4. Update: Update the vectors    to minimize   . Repeat for    iterations.31
+6.2 Feasibility on i5-1235U
+      * Compute Cost: This process is computationally expensive. Generating hundreds of audio clips for the search loop takes time.
+      * One-Time Cost: However, this is a one-time initialization cost. You run this optimization script overnight on the laptop. Once it converges on a vector   , you save it as chatgpt_clone.pt.
+      * Inference Benefit: Using this optimized vector for subsequent TTS is instant (same speed as standard Kokoro). This combines the fidelity of cloning with the speed of Kokoro.
+      * Community Tools: Libraries like kokoro_hack or experimental scripts in kokovoicelab facilitate this.8
+________________
+7. Alternative Architectures: F5-TTS and VoxCPM
+For completeness, we evaluate the "Heavy" alternatives. These models offer native zero-shot cloning but impose severe performance penalties.
+7.1 F5-TTS (Flow Matching)
+         * Architecture: F5-TTS uses Flow Matching with a Diffusion Transformer (DiT) backbone.10 It conditions generation on a reference audio clip directly, allowing for high-fidelity cloning of background noise, emotion, and breath.
+         * Performance on i5-1235U:
+         * Unoptimized: 7+ minutes to generate a sentence.19 Unusable.
+         * Optimized (E2-TTS / ONNX): With int8 quantization and CPU optimization, the Real-Time Factor (RTF) can be brought down to ~0.5 - 1.0 (generating 10s audio takes 10-20s).33
+         * Verdict: Viable for Offline use cases (e.g., generating a long podcast file to listen to later) where quality trumps speed. It captures the specific "grain" of the ChatGPT voice better than Kokoro but fails the interactive requirement.
+7.2 VoxCPM (Tokenizer-free Diffusion)
+         * Architecture: A massive 500M+ parameter model designed for "True-to-Life" conversational prosody.16
+         * Constraint: It typically requires a high-end GPU (RTX 4090) to achieve real-time performance (RTF 0.17 on GPU).1
+         * Verdict: Unviable on the i5-1235U. The memory bandwidth of the UMA cannot feed the model weights fast enough, and the CPU lacks the FLOPS for the diffusion steps. Attempting to run this will likely result in RTFs > 5.0 (5 seconds of wait for 1 second of audio).20
+________________
+8. The "Native" Fallback: Microsoft Neerja (WinRT)
+If the AI setup proves too fragile or slow, the i5-1235U running Windows 11 offers a "hidden" capability: the Microsoft Neerja Neural voice. This voice is part of the Windows Speech API (SAPI/WinRT) and runs locally with hardware acceleration provided by the OS.
+8.1 Zero-Overhead Integration
+Using the winsdk Python library, we can access this voice without running any inference engine in Python (saving RAM and CPU).
+
+
+Python
+
+
+
+
+import asyncio
+from winsdk.windows.media.speechsynthesis import SpeechSynthesizer
+
+async def use_neerja(text):
+   synth = SpeechSynthesizer()
+   # Select Neerja from installed voices
+   try:
+       neerja = next(v for v in synth.all_voices if "Neerja" in v.display_name)
+       synth.voice = neerja
+   except StopIteration:
+       print("Neerja not installed. Check Windows Settings > Time & Language > Speech.")
+       return
+
+   stream = await synth.synthesize_text_to_stream_async(text)
+   # Stream is now available for playback via PyAudio or saving
+
+         * Pros: "Free" compute (handled by OS). High quality (same family as ChatGPT voice). Zero setup (no PyTorch).
+         * Cons: Closed source. Cannot be modified or mixed. No control over specific prosodic features beyond SSML tags.12
+________________
+9. Conclusion: The Master Strategy
+To replicate the "ChatGPT Indian Voice" on an Intel Core i5-1235U, we reject the brute-force approach of massive diffusion models in favor of Latent Vector Alchemy.
+The Recommended Strategy:
+         1. Primary Engine: Kokoro v0_19.
+         2. Technique: Voice Mixing.
+         * Formula: Voice = 0.4 * hf_alpha (Hindi) + 0.6 * bf_emma (British).
+         * Rationale: This combination creates a synthetic "Cultivated Indian English" accent that balances the rhythmic cadence of the target with the clarity required for a digital assistant, running at >10x real-time speed on the CPU.
+         3. Optimization: Use the ONNX version of Kokoro (kokoro-onnx) to minimize memory footprint (~80MB) and maximize CPU throughput via AVX2 instructions.35
+         4. Enhancement: Implement an AI4Bharat transliteration layer to handle "Hinglish" inputs correctly, ensuring the agent sounds culturally fluent.
+This approach transforms the constraints of the edge device into a design feature, prioritizing architectural elegance over raw parameter count to deliver a responsive, human-like Indian English operator.
+Summary of Options
+Solution
+	Technology
+	RTF (i5-1235U)
+	Pros
+	Cons
+	Kokoro Mix
+	StyleTTS 2 (GAN)
+	~0.1 (Fastest)
+	Custom prosody, Light RAM
+	Approximation only
+	Kokoro PSO
+	Style Extraction
+	~0.1 (Inference)
+	Closer clone
+	High setup time
+	F5-TTS
+	Flow Matching
+	~0.8 - 1.5
+	High fidelity clone
+	Slow, Heavy RAM
+	Neerja
+	Windows Native
+	~0.0 (OS)
+	Robust, Zero overhead
+	Not open/customizable
+	VoxCPM
+	Diffusion
+	> 3.0
+	SOTA Prosody
+	Hardware Incompatible
+	Final Recommendation: Proceed with the Kokoro Mix for interactive applications. Reserve F5-TTS (Quantized) for offline content generation where exact identity is paramount.
+Works cited
+         1. VoxCPM 1.5: Tokenizer-Free TTS with Voice Cloning | by Mehul Gupta - Medium, accessed on January 30, 2026, https://medium.com/data-science-in-your-pocket/voxcpm-1-5-tokenizer-free-tts-with-voice-cloning-c63059b85882
+         2. hexgrad/Kokoro-82M - Hugging Face, accessed on January 30, 2026, https://huggingface.co/hexgrad/Kokoro-82M
+         3. OpenAI introduces Advanced Voice Mode with 5 new voices: What is new - India Today, accessed on January 30, 2026, https://www.indiatoday.in/technology/news/story/openai-introduces-advanced-voice-mode-with-5-new-voices-what-is-new-2606011-2024-09-25
+         4. Unlock Any Accent with Advanced Voice Mode: Here's How : r/ChatGPT - Reddit, accessed on January 30, 2026, https://www.reddit.com/r/ChatGPT/comments/1g871pt/unlock_any_accent_with_advanced_voice_mode_heres/
+         5. “It's not a representation of me”: Examining Accent Bias and Digital Exclusion in Synthetic AI Voice Services - arXiv, accessed on January 30, 2026, https://arxiv.org/html/2504.09346v2
+         6. Unpacking the Intel Core I5-1235u: Performance and Real-World Applications - Oreate AI, accessed on January 30, 2026, https://www.oreateai.com/blog/unpacking-the-intel-core-i51235u-performance-and-realworld-applications/9160c142eff68a036bfbf351b5a32621
+         7. Kokoro-82M: The best TTS model in just 82 Million parameters | by Mehul Gupta - Medium, accessed on January 30, 2026, https://medium.com/data-science-in-your-pocket/kokoro-82m-the-best-tts-model-in-just-82-million-parameters-512b4ba4f94c
+         8. Kokoro voice model extrapolation, blending, and experimenting python application - Reddit, accessed on January 30, 2026, https://www.reddit.com/r/LocalLLaMA/comments/1iic1ks/kokoro_voice_model_extrapolation_blending_and/
+         9. RealtimeTTS/RealtimeTTS/engines/kokoro_engine.py at master · KoljaB/RealtimeTTS - GitHub, accessed on January 30, 2026, https://github.com/KoljaB/RealtimeTTS/blob/master/RealtimeTTS/engines/kokoro_engine.py
+         10. Raxephion/F5TTS-CPU_ONLY-WebUI: Audio cloning - CPU-Only Inference Fork with auto-installer and launcher - GitHub, accessed on January 30, 2026, https://github.com/Raxephion/F5TTS-CPU_ONLY-WebUI
+         11. How to add natural voices in Microsoft text to speech (TTS) | by Kelvin Rutatina - Medium, accessed on January 30, 2026, https://medium.com/@kevostein2k47/how-to-add-natural-voices-in-microsoft-text-to-speech-tts-67d0ee5a9973
+         12. Natural Voices Neerja English - YouTube, accessed on January 30, 2026, https://www.youtube.com/watch?v=dQ24Wa99VeE
+         13. Neural Text to Speech extends support to 15 more languages with state-of-the-art AI quality, accessed on January 30, 2026, https://techcommunity.microsoft.com/blog/azure-ai-foundry-blog/neural-text-to-speech-extends-support-to-15-more-languages-with-state-of-the-art/1505911
+         14. Indian Accent Text-to-Speech | AI Voice Generator Online - Easy-Peasy.AI, accessed on January 30, 2026, https://easy-peasy.ai/text-to-speech/indian
+         15. Intel Core i5-1235U - Forza Horizon 5 Gaming Performance - YouTube, accessed on January 30, 2026, https://www.youtube.com/watch?v=MO3eKOXmZRM
+         16. VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning - GitHub, accessed on January 30, 2026, https://github.com/OpenBMB/VoxCPM
+         17. Intel Core i5-1235U - Grand Theft Auto V Gaming Performance - YouTube, accessed on January 30, 2026, https://www.youtube.com/watch?v=T1WsZzuP6nU
+         18. Kokoro TTS Studio: Free Online Text-to-Speech Demo, accessed on January 30, 2026, https://unrealspeech.com/studio
+         19. Improve inference speed on CPU while keeping flow adherence and accuracy · Issue #403 · SWivid/F5-TTS - GitHub, accessed on January 30, 2026, https://github.com/SWivid/F5-TTS/issues/403
+         20. NeuTTS Air: Revolutionizing On-Device Text-to-Speech with Instant Voice Cloning - Medium, accessed on January 30, 2026, https://medium.com/data-science-in-your-pocket/neutts-air-revolutionizing-on-device-text-to-speech-with-instant-voice-cloning-df3aadebc5cc
+         21. Investigating Perceptual Thresholds for Fast Speech Rate in Male and Female Text-to-Speech Voices - Diva-portal.org, accessed on January 30, 2026, https://www.diva-portal.org/smash/get/diva2:1979649/FULLTEXT01.pdf
+         22. README.md · onnx-community/Kokoro-82M-ONNX at 6217b562792b37a8638668048dbfc505101c058f - Hugging Face, accessed on January 30, 2026, https://huggingface.co/onnx-community/Kokoro-82M-ONNX/blob/6217b562792b37a8638668048dbfc505101c058f/README.md
+         23. Development of an Enhanced Ukrainian Text-to-Speech System - UCU Repository, accessed on January 30, 2026, https://er.ucu.edu.ua/bitstreams/871b65b6-f7aa-47d6-a590-38ecfb1cab4a/download
+         24. Snowfork/kokoro: fork of https://github.com/hexgrad/kokoro - GitHub, accessed on January 30, 2026, https://github.com/Snowfork/kokoro
+         25. VOICES.md · hexgrad/Kokoro-82M at main - Hugging Face, accessed on January 30, 2026, https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md
+         26. Kokoro Free Text To Speech AI Model | English And Hindi | ComfyUI Tutorial - YouTube, accessed on January 30, 2026, https://www.youtube.com/watch?v=y6pqrg6HQIs
+         27. Natural Text-to-Speech with Kokoro TTS - DEV Community, accessed on January 30, 2026, https://dev.to/nazdridoy/revolutionize-your-audio-experience-natural-text-to-speech-with-kokoro-tts-3enh
+         28. Testing Blending of Kokoro Text to Speech Voice Models. : r/LocalLLM - Reddit, accessed on January 30, 2026, https://www.reddit.com/r/LocalLLM/comments/1ilw3m4/testing_blending_of_kokoro_text_to_speech_voice/
+         29. ai4bharat-transliteration - PyPI, accessed on January 30, 2026, https://pypi.org/project/ai4bharat-transliteration/
+         30. Using-AI4Barath-Transliteration - Kaggle, accessed on January 30, 2026, https://www.kaggle.com/code/soundararajan/using-ai4barath-transliteration
+         31. eryawww/kokoro_hack - GitHub, accessed on January 30, 2026, https://github.com/eryawww/kokoro_hack
+         32. Voice cloning for Kokoro TTS using random walk algorithms : r/ChatGPT - Reddit, accessed on January 30, 2026, https://www.reddit.com/r/ChatGPT/comments/1ks0vuq/voice_cloning_for_kokoro_tts_using_random_walk/
+         33. F5-TTS: Best Audio Cloning and Audio Generation AI model | by Mehul Gupta | Data Science in Your Pocket | Medium, accessed on January 30, 2026, https://medium.com/data-science-in-your-pocket/f5-tts-best-audio-cloning-and-audio-generation-ai-model-71848c9e1124
+         34. 12 Best Open-Source TTS Models Compared (2025): Latency, Quality, Voice Cloning & More - Inferless, accessed on January 30, 2026, https://www.inferless.com/learn/comparing-different-text-to-speech---tts--models-part-2
+         35. PierrunoYT/Kokoro-TTS-Local: A local implementation of the Kokoro Text-to-Speech model, featuring dynamic module loading, automatic dependency management, and a web interface. - GitHub, accessed on January 30, 2026, https://github.com/PierrunoYT/Kokoro-TTS-Local
