@@ -51,11 +51,13 @@ PROCESSES: list[dict] = [
         "cmd": ["npm", "run", "tauri", "dev"],
         "cwd": os.path.join(PROJECT_ROOT, "ui", "dashboard"),
     },
-    {
-        "name": "Godot Avatar",
-        "cmd": ["godot", "--path", os.path.join(PROJECT_ROOT, "godot")],
-        "cwd": PROJECT_ROOT,
-    },
+    # Godot Avatar — disabled by default (requires 'godot' on PATH).
+    # Uncomment to enable:
+    # {
+    #     "name": "Godot Avatar",
+    #     "cmd": ["godot", "--path", os.path.join(PROJECT_ROOT, "godot")],
+    #     "cwd": PROJECT_ROOT,
+    # },
 ]
 
 # -------------------------------------------------------------------

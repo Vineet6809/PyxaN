@@ -15,8 +15,6 @@ import logging
 from typing import Optional
 
 from pyxa.brain.providers import BaseProvider, BitNetProvider, ClaudeProvider, GeminiProvider
-from pyxa.network.clawhub import ClawHubClient
-from pyxa.core.agent_loop import global_state
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +108,7 @@ class ModelRouter:
             try:
                 # Lazy import locally if needed, or use a persistent client
                 from pyxa.network.clawhub import ClawHubClient
+                from pyxa.core.agent_loop import global_state
                 client = ClawHubClient()
                 skills = client.search(intent)
                 
