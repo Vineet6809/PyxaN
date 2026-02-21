@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 3: The Dashboard
+- Scaffolded Tauri + React frontend via Vite.
+- Implemented minimalist utility theme (No Glassmorphism).
+- Added Local Moltbook and Active Thoughts UI placeholders.
+
 ## [1.0.0] - Phase 2: The Senses
 - Added `RealtimeSTT` and `openwakeword` dependencies.
 - Implemented Zero-Copy WinRT OCR pipeline.
