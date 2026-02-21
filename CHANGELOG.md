@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.0] - Phase 10: Daemon Skills
+- Added pywin32 dependency.
+- Implemented PWA Scanner for zero-click app routing.
+- Built native YouTube PWA injection flow.
+- Built WhatsApp Vision-based interaction flow.
+
 ## [1.0.0] - Phase 9: The Firewall
 - Implemented Windows Sandbox (.wsb) code execution isolation.
 - Added Human-in-the-Loop Approval Gate.
