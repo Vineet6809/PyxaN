@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 8: Dashboard Integration
+- Wired Tauri frontend to FastAPI backend.
+- Implemented real-time state polling (Thoughts, Metrics, Moltbook).
+- Connected UI command inputs and Agent control endpoints.
+
 ## [1.0.0] - Phase 7: The Orchestrator
 - Implemented OODA-V Agent Loop.
 - Added SecretsManager for secure local API keys.

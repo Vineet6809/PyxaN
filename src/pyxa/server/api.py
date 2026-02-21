@@ -83,7 +83,8 @@ def _mount_mcp(application: FastAPI) -> None:
 # FastAPI application & Agent Loop
 # ----------------------------------------------------------------------
 
-from pyxa.core.agent_loop import AgentLoop
+from fastapi.middleware.cors import CORSMiddleware
+from pyxa.core.agent_loop import AgentLoop, global_state
 from pyxa.ipc.godot_bridge import NervousSystem
 from pyxa.brain.manager import ContextManager
 from pyxa.brain.router import ModelRouter
@@ -120,6 +121,14 @@ async def lifespan(application: FastAPI):
 
 app = FastAPI(title="PyXA Server", version="1.0.0", lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "tauri://localhost"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Mount MCP as a sub-application (shares port 8000 with FastAPI).
 _mount_mcp(app)
 
@@ -133,8 +142,15 @@ async def status():
     return {"status": "online", "version": "1.0.0", "core": "running"}
 
 
+@app.get("/state")
+async def get_state():
+    """Return the entire real-time agent state."""
+    return global_state.get()
+
+
 @app.post("/command")
 async def command(request: CommandRequest):
+    global_state.add_moltbook_entry(f"[USER] {request.intent}")
     return {"status": "accepted", "intent": request.intent}
 
 
