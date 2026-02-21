@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 4: The Brain
+- Added LanceDB and SQLite Supermemory system.
+- Implemented ContextManager for OCR pruning.
+- Scaffolded ModelRouter and Providers.
+
 ## [1.0.0] - Phase 3: The Dashboard
 - Scaffolded Tauri + React frontend via Vite.
 - Implemented minimalist utility theme (No Glassmorphism).
