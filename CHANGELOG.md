@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 5: The OpenClaw Capabilities
+- Implemented AST Security Scanner for Quarantine.
+- Added Daemon Skills (YouTube PWA, WhatsApp Vision).
+- Integrated Telegram Bridge and FastMCP A2A mesh.
+
 ## [1.0.0] - Phase 4: The Brain
 - Added LanceDB and SQLite Supermemory system.
 - Implemented ContextManager for OCR pruning.

@@ -2,7 +2,7 @@
 name = "pyxa"
 version = "1.0.0"
 description = "PyXA Project Foundation"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "fastapi",
     "uvicorn",
@@ -14,6 +14,9 @@ dependencies = [
     "fastembed>=0.7.4",
     "google-generativeai>=0.8.6",
     "anthropic>=0.83.0",
+    "yt-dlp>=2025.10.14",
+    "fastmcp>=3.0.1",
+    "python-telegram-bot>=22.6",
 ]
 
 [build-system]
