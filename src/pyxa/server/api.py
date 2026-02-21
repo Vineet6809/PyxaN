@@ -88,13 +88,15 @@ from pyxa.core.agent_loop import AgentLoop, global_state
 from pyxa.ipc.godot_bridge import NervousSystem
 from pyxa.brain.manager import ContextManager
 from pyxa.brain.router import ModelRouter
+from pyxa.network.telegram_bridge import TelegramBridge
 
 _agent_loop = None
+_telegram_bridge = None
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     """Application lifecycle."""
-    global _agent_loop
+    global _agent_loop, _telegram_bridge
     
     logger.info("PyXA Server starting…")
     
@@ -110,10 +112,16 @@ async def lifespan(application: FastAPI):
     _agent_loop = AgentLoop(nervous_system=ns, context_manager=cm, model_router=mr)
     _agent_loop.start()
     
+    # Start Telegram Bridge
+    _telegram_bridge = TelegramBridge(_agent_loop)
+    _telegram_bridge.start()
+    
     yield
     
     logger.info("PyXA Server shutting down…")
     
+    if _telegram_bridge:
+        _telegram_bridge.stop()
     if _agent_loop:
         _agent_loop.stop()
     ns.stop()

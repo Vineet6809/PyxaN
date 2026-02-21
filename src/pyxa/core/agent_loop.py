@@ -67,6 +67,8 @@ class AgentLoop:
         from pyxa.security.permissions import ApprovalGate
         self.approval_gate = ApprovalGate()
 
+        self.task_queue: list[str] = []
+
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
         self._active = threading.Event()  # Can be paused/resumed

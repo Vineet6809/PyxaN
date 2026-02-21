@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.0] - Phase 11: The Network
+- Implemented ClawHub client with AST Quarantine.
+- Built Local-First Moltbook Logger.
+- Added Telegram Remote Bridge.
+- Created SkillStore UI.
+
 ## [1.0.0] - Phase 10: Daemon Skills
 - Added pywin32 dependency.
 - Implemented PWA Scanner for zero-click app routing.

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import ApprovalModal from './components/ApprovalModal';
+import SkillStore from './components/SkillStore';
 
 function App() {
   const [state, setState] = useState({
@@ -131,6 +132,11 @@ function App() {
         </div>
       </div>
 
+      {/* Middle Column: ClawHub Skill Store */}
+      <div className="flex flex-col w-1/4 min-w-[250px] gap-4">
+        <SkillStore state={state} />
+      </div>
+
       {/* Right Column: Active Thoughts */}
       <div className="flex-1 flex flex-col border-2 border-slate-700 bg-slate-900 p-4 min-w-0 pb-0">
         <h2 className="text-xl font-bold border-b-2 border-slate-700 pb-2 text-purple-400">
@@ -160,7 +166,7 @@ function App() {
         </form>
       </div>
 
-    </div>
+    </div >
   );
 }
 
