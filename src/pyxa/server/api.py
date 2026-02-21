@@ -89,14 +89,16 @@ from pyxa.ipc.godot_bridge import NervousSystem
 from pyxa.brain.manager import ContextManager
 from pyxa.brain.router import ModelRouter
 from pyxa.network.telegram_bridge import TelegramBridge
+from pyxa.knowledge.watcher import DirectoryWatcher
 
 _agent_loop = None
 _telegram_bridge = None
+_dir_watcher = None
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     """Application lifecycle."""
-    global _agent_loop, _telegram_bridge
+    global _agent_loop, _telegram_bridge, _dir_watcher
     
     logger.info("PyXA Server starting…")
     
@@ -116,10 +118,16 @@ async def lifespan(application: FastAPI):
     _telegram_bridge = TelegramBridge(_agent_loop)
     _telegram_bridge.start()
     
+    # Start Desktop RAG Directory Watcher
+    _dir_watcher = DirectoryWatcher()
+    _dir_watcher.start()
+    
     yield
     
     logger.info("PyXA Server shutting down…")
     
+    if _dir_watcher:
+        _dir_watcher.stop()
     if _telegram_bridge:
         _telegram_bridge.stop()
     if _agent_loop:

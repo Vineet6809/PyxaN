@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 13: The Librarian
+- Implemented zero-cloud Desktop RAG pipeline.
+- Added PDF/TXT parsing and chunking.
+- Built background DirectoryWatcher for automatic ingestion.
+
 ## [1.0.0] - Phase 12: The Avatar
 - Implemented Godot 4 Sidecar with Levitating Kinematics.
 - Established Sub-5ms TCP Nervous System.
