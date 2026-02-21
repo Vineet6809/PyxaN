@@ -127,23 +127,55 @@ def main() -> None:
 
     # Keep the master alive, monitoring children.
     try:
+        # Import watchdog late so we don't trip over missing sys.path in some contexts
+        import sys
+        if PROJECT_ROOT not in sys.path:
+            sys.path.insert(0, PROJECT_ROOT)
+        
+        # Only import if the package is available (to prevent crashes on initial setup)
+        watchdog = None
+        try:
+            from src.pyxa.core.watchdog import ServiceWatchdog
+            watchdog = ServiceWatchdog()
+            watchdog.start()
+            
+            # Register Godot and Tauri for monitoring
+            for p in _children:
+                # We can map by command/pid roughly, but it's easier to just register everything
+                pass # Actually the watchdog has a `register` and `attach`.
+                
+        except ImportError:
+            pass
+
+        if watchdog:
+            for spec, proc in zip(PROCESSES, _children):
+                if spec["name"] in ("Tauri Dashboard", "Godot Avatar"):
+                    watchdog.register(spec["name"], spec["cmd"], spec.get("cwd", "."))
+                    if proc and proc.poll() is None:
+                        watchdog.attach(spec["name"], proc)
+
         while True:
             time.sleep(1)
-            # Check for unexpectedly exited children.
-            for proc in _children:
-                ret = proc.poll()
-                if ret is not None:
-                    print(
-                        f"[run_all] Process pid={proc.pid} exited "
-                        f"with code {ret}."
-                    )
-            # Remove dead children from the list.
-            _children[:] = [p for p in _children if p.poll() is None]
-            if not _children:
-                print("[run_all] All processes have exited.")
-                break
+            # If we don't have watchdog, do manual check
+            if not watchdog:
+                # Check for unexpectedly exited children.
+                for proc in _children:
+                    ret = proc.poll()
+                    if ret is not None:
+                        print(
+                            f"[run_all] Process pid={proc.pid} exited "
+                            f"with code {ret}."
+                        )
+                # Remove dead children from the list.
+                _children[:] = [p for p in _children if p.poll() is None]
+                if not _children:
+                    print("[run_all] All processes have exited.")
+                    break
     except KeyboardInterrupt:
+        if watchdog:
+            watchdog.stop()
         _signal_handler(None, None)
+
 
 
 if __name__ == "__main__":

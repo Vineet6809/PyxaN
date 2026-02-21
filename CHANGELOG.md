@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0] - Phase 7: The Orchestrator
+- Implemented OODA-V Agent Loop.
+- Added SecretsManager for secure local API keys.
+- Implemented Watchdog for process resilience.
+
 ## [1.0.0] - Phase 6: The Avatar
 - Implemented Godot 4 Sidecar with Levitating Kinematics.
 - Established Sub-5ms TCP Nervous System.

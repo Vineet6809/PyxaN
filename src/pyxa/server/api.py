@@ -80,15 +80,42 @@ def _mount_mcp(application: FastAPI) -> None:
 
 
 # ----------------------------------------------------------------------
-# FastAPI application
+# FastAPI application & Agent Loop
 # ----------------------------------------------------------------------
+
+from pyxa.core.agent_loop import AgentLoop
+from pyxa.ipc.godot_bridge import NervousSystem
+from pyxa.brain.manager import ContextManager
+from pyxa.brain.router import ModelRouter
+
+_agent_loop = None
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     """Application lifecycle."""
+    global _agent_loop
+    
     logger.info("PyXA Server starting…")
+    
+    # Initialize Core Components
+    ns = NervousSystem()
+    cm = ContextManager()
+    mr = ModelRouter()
+    
+    # Start Nervous System
+    ns.start()
+    
+    # Start Agent Loop
+    _agent_loop = AgentLoop(nervous_system=ns, context_manager=cm, model_router=mr)
+    _agent_loop.start()
+    
     yield
+    
     logger.info("PyXA Server shutting down…")
+    
+    if _agent_loop:
+        _agent_loop.stop()
+    ns.stop()
 
 
 app = FastAPI(title="PyXA Server", version="1.0.0", lifespan=lifespan)
@@ -103,9 +130,27 @@ class CommandRequest(BaseModel):
 
 @app.get("/status")
 async def status():
-    return {"status": "online", "version": "1.0.0", "core": "idle"}
+    return {"status": "online", "version": "1.0.0", "core": "running"}
 
 
 @app.post("/command")
 async def command(request: CommandRequest):
     return {"status": "accepted", "intent": request.intent}
+
+
+@app.post("/agent/start")
+async def agent_start():
+    """Resume the agent loop."""
+    if _agent_loop:
+        _agent_loop.resume()
+        return {"status": "agent_resumed"}
+    return {"status": "error", "message": "Agent loop not running"}
+
+
+@app.post("/agent/stop")
+async def agent_stop():
+    """Pause the agent loop."""
+    if _agent_loop:
+        _agent_loop.pause()
+        return {"status": "agent_paused"}
+    return {"status": "error", "message": "Agent loop not running"}
