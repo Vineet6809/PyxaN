@@ -9,46 +9,144 @@ function SkillProposalToast({ proposal, onInstall, onDismiss }) {
         return null;
     }
 
-    const skill = proposal.skills[0]; // Propose the top match
+    const skill = proposal.skills[0];
 
     return (
-        <div className="fixed bottom-4 right-4 w-96 bg-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-900/20 p-4 z-50 animate-slide-up">
-            <div className="flex justify-between items-start mb-2">
-                <h3 className="text-amber-500 font-bold font-mono">
-                    [ ⚠️ SKILL GAP DETECTED ]
-                </h3>
+        <div className="animate-slide-right" style={{
+            position: 'fixed',
+            bottom: '20px',
+            right: '20px',
+            width: '360px',
+            background: 'linear-gradient(160deg, var(--bg-elevated), var(--bg-surface))',
+            border: '1px solid var(--border-accent)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '20px',
+            boxShadow: 'var(--shadow-modal)',
+            zIndex: 50,
+        }}>
+
+            {/* Header */}
+            <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: '12px',
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{
+                        width: '28px', height: '28px',
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, rgba(255,191,71,0.2), rgba(255,191,71,0.05))',
+                        border: '1px solid var(--border-accent)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '13px',
+                    }}>🔍</div>
+                    <div className="heading-display" style={{ fontSize: '1rem' }}>
+                        Skill Gap
+                    </div>
+                </div>
                 <button
                     onClick={onDismiss}
-                    className="text-slate-500 hover:text-white"
-                >
-                    ✕
-                </button>
+                    style={{
+                        background: 'none', border: 'none',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer',
+                        fontSize: '16px',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--radius-sm)',
+                        transition: 'color 0.2s',
+                    }}
+                    onMouseEnter={e => e.target.style.color = 'var(--text-primary)'}
+                    onMouseLeave={e => e.target.style.color = 'var(--text-muted)'}
+                >✕</button>
             </div>
 
-            <p className="text-sm text-slate-300 mb-4">
-                I don't have a tool to handle <span className="text-amber-300 font-mono">"{proposal.intent}"</span>.
-                I found a community skill that might help:
+            {/* Description */}
+            <p style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: '0.8rem',
+                color: 'var(--text-secondary)',
+                lineHeight: '1.5',
+                marginBottom: '14px',
+            }}>
+                No tool for <span style={{
+                    fontFamily: 'var(--font-code)',
+                    color: 'var(--text-accent)',
+                    fontSize: '0.75rem',
+                }}>"{proposal.intent}"</span>.
+                A community skill might help:
             </p>
 
-            <div className="bg-slate-950 border border-slate-700 p-3 mb-4">
-                <div className="font-bold text-blue-400">{skill.name}</div>
-                <div className="text-xs text-slate-500 font-mono mb-1">{skill.id}</div>
-                <div className="text-sm text-slate-400">{skill.description}</div>
+            {/* Skill Card */}
+            <div style={{
+                padding: '12px',
+                background: 'var(--bg-void)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-subtle)',
+                borderLeft: '3px solid var(--cyan)',
+                marginBottom: '16px',
+            }}>
+                <div style={{
+                    fontFamily: 'var(--font-code)',
+                    fontSize: '0.8rem',
+                    color: 'var(--cyan)',
+                    fontWeight: 500,
+                    marginBottom: '2px',
+                }}>{skill.name}</div>
+                <div style={{
+                    fontFamily: 'var(--font-code)',
+                    fontSize: '0.6rem',
+                    color: 'var(--text-muted)',
+                    marginBottom: '4px',
+                }}>{skill.id}</div>
+                <div style={{
+                    fontSize: '0.75rem',
+                    color: 'var(--text-secondary)',
+                }}>{skill.description}</div>
             </div>
 
-            <div className="flex gap-2">
+            {/* Actions */}
+            <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                     onClick={() => onInstall(skill.id)}
-                    className="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 px-4 transition-colors text-sm uppercase"
-                >
-                    Install & Resume
-                </button>
+                    style={{
+                        flex: 1,
+                        fontFamily: 'var(--font-code)',
+                        fontSize: '0.72rem',
+                        padding: '10px 16px',
+                        borderRadius: 'var(--radius-md)',
+                        border: 'none',
+                        color: 'var(--bg-void)',
+                        background: 'linear-gradient(135deg, var(--amber), #e8a020)',
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        transition: 'box-shadow 0.2s',
+                        boxShadow: '0 2px 12px rgba(255, 191, 71, 0.3)',
+                    }}
+                    onMouseEnter={e => e.target.style.boxShadow = '0 4px 20px rgba(255, 191, 71, 0.45)'}
+                    onMouseLeave={e => e.target.style.boxShadow = '0 2px 12px rgba(255, 191, 71, 0.3)'}
+                >Install & Resume</button>
                 <button
                     onClick={onDismiss}
-                    className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2 px-4 transition-colors text-sm uppercase"
-                >
-                    Cancel Process
-                </button>
+                    style={{
+                        flex: 1,
+                        fontFamily: 'var(--font-code)',
+                        fontSize: '0.72rem',
+                        padding: '10px 16px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-default)',
+                        color: 'var(--text-muted)',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        transition: 'all 0.2s',
+                    }}
+                    onMouseEnter={e => { e.target.style.borderColor = 'var(--text-secondary)'; e.target.style.color = 'var(--text-secondary)'; }}
+                    onMouseLeave={e => { e.target.style.borderColor = 'var(--border-default)'; e.target.style.color = 'var(--text-muted)'; }}
+                >Dismiss</button>
             </div>
         </div>
     );

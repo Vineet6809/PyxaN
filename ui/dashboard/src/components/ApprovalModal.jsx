@@ -2,40 +2,114 @@ import React from 'react';
 
 /**
  * ApprovalModal — shown when the agent requires Human-in-the-Loop approval.
- * Displays the pending action and provides Approve / Deny buttons.
  */
 function ApprovalModal({ thought, onApprove, onDeny }) {
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70">
-            <div className="border-2 border-amber-500 bg-slate-900 p-6 max-w-lg w-full mx-4 shadow-lg shadow-amber-500/20">
+        <div style={{
+            position: 'fixed', inset: 0, zIndex: 50,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'rgba(12, 10, 9, 0.85)',
+            backdropFilter: 'blur(8px)',
+        }}>
+            <div className="animate-fade-in" style={{
+                maxWidth: '480px',
+                width: '90%',
+                background: 'linear-gradient(160deg, var(--bg-elevated), var(--bg-surface))',
+                border: '1px solid var(--border-accent)',
+                borderRadius: 'var(--radius-xl)',
+                padding: '28px',
+                boxShadow: 'var(--shadow-modal)',
+            }}>
 
                 {/* Header */}
-                <div className="flex items-center gap-2 border-b-2 border-slate-700 pb-3 mb-4">
-                    <span className="text-amber-400 text-2xl">⚠</span>
-                    <h2 className="text-xl font-bold text-amber-400 font-mono">
-                        [ APPROVAL REQUIRED ]
-                    </h2>
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    marginBottom: '20px',
+                    paddingBottom: '16px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                }}>
+                    <div style={{
+                        width: '40px', height: '40px',
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, rgba(255,191,71,0.2), rgba(255,191,71,0.05))',
+                        border: '1px solid var(--border-accent)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '18px',
+                    }}>⚡</div>
+                    <div>
+                        <div className="heading-display" style={{ fontSize: '1.3rem' }}>
+                            Approval Required
+                        </div>
+                        <div style={{
+                            fontFamily: 'var(--font-code)',
+                            fontSize: '0.65rem',
+                            color: 'var(--text-muted)',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.1em',
+                            marginTop: '2px',
+                        }}>Human-in-the-loop gate triggered</div>
+                    </div>
                 </div>
 
                 {/* Action Description */}
-                <div className="bg-slate-950 border border-slate-700 p-4 mb-6 font-mono text-sm text-slate-300 whitespace-pre-wrap">
+                <div style={{
+                    padding: '16px',
+                    background: 'var(--bg-void)',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-subtle)',
+                    marginBottom: '24px',
+                    fontFamily: 'var(--font-code)',
+                    fontSize: '0.8rem',
+                    lineHeight: '1.7',
+                    color: 'var(--text-secondary)',
+                    whiteSpace: 'pre-wrap',
+                }}>
                     {thought || "The agent wants to perform a high-risk action."}
                 </div>
 
                 {/* Buttons */}
-                <div className="flex gap-4 justify-end">
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
                     <button
                         onClick={onDeny}
-                        className="px-4 py-2 border-2 border-rose-500 text-rose-500 font-mono font-bold text-sm hover:bg-rose-950 transition-colors uppercase"
-                    >
-                        [ DENY ]
-                    </button>
+                        style={{
+                            fontFamily: 'var(--font-code)',
+                            fontSize: '0.75rem',
+                            padding: '10px 24px',
+                            borderRadius: 'var(--radius-md)',
+                            border: '1px solid var(--rose)',
+                            color: 'var(--rose)',
+                            background: 'var(--rose-dim)',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            fontWeight: 500,
+                            letterSpacing: '0.05em',
+                            textTransform: 'uppercase',
+                        }}
+                        onMouseEnter={e => e.target.style.background = 'rgba(251, 113, 133, 0.25)'}
+                        onMouseLeave={e => e.target.style.background = 'var(--rose-dim)'}
+                    >Deny</button>
                     <button
                         onClick={onApprove}
-                        className="px-4 py-2 border-2 border-emerald-500 text-emerald-500 font-mono font-bold text-sm hover:bg-emerald-950 transition-colors uppercase"
-                    >
-                        [ APPROVE ]
-                    </button>
+                        style={{
+                            fontFamily: 'var(--font-code)',
+                            fontSize: '0.75rem',
+                            padding: '10px 24px',
+                            borderRadius: 'var(--radius-md)',
+                            border: 'none',
+                            color: 'var(--bg-void)',
+                            background: 'linear-gradient(135deg, var(--amber), #e8a020)',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            fontWeight: 700,
+                            letterSpacing: '0.05em',
+                            textTransform: 'uppercase',
+                            boxShadow: '0 2px 12px rgba(255, 191, 71, 0.3)',
+                        }}
+                        onMouseEnter={e => e.target.style.boxShadow = '0 4px 20px rgba(255, 191, 71, 0.45)'}
+                        onMouseLeave={e => e.target.style.boxShadow = '0 2px 12px rgba(255, 191, 71, 0.3)'}
+                    >Approve</button>
                 </div>
             </div>
         </div>

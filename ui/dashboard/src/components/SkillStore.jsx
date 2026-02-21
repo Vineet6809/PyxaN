@@ -4,8 +4,6 @@ import React from 'react';
  * SkillStore — Displays installed vs quarantined skills from ClawHub.
  */
 function SkillStore({ state }) {
-    // We mock the installed/quarantined lists here, but in a real app
-    // these would be fetched from the backend (e.g. GET /skills).
     const installedSkills = [
         { id: "core.watch_youtube", desc: "Native YouTube PWA Flow", version: "1.0.0" },
         { id: "core.send_whatsapp", desc: "Vision-based WhatsApp Flow", version: "1.0.0" }
@@ -16,35 +14,81 @@ function SkillStore({ state }) {
     ];
 
     return (
-        <div className="flex flex-col h-full bg-slate-950 border border-slate-700">
+        <div className="glass-card" style={{
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+        }}>
 
             {/* Header */}
-            <div className="flex-none border-b-2 border-slate-700 p-4">
-                <h2 className="text-xl font-bold text-blue-400 font-mono">
-                    [ CLAWHUB SKILL STORE ]
-                </h2>
-                <div className="text-xs text-slate-500 mt-1">
-                    REMOTE REPOSITORY: CONNECTED
+            <div className="accent-bar" style={{ padding: '16px 20px' }}>
+                <div className="heading-display" style={{ fontSize: '1.2rem' }}>
+                    Skill Armory
+                </div>
+                <div style={{
+                    fontFamily: 'var(--font-code)',
+                    fontSize: '0.6rem',
+                    color: 'var(--text-muted)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.12em',
+                    marginTop: '4px',
+                }}>
+                    <span style={{ color: 'var(--emerald)' }}>●</span>&ensp;ClawHub Connected
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+            <div style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '20px',
+            }}>
 
                 {/* Installed Skills */}
                 <div>
-                    <h3 className="text-emerald-500 font-bold mb-3 font-mono border-b border-slate-800 pb-1">
-                        &gt; INSTALLED_SKILLS
-                    </h3>
-                    <div className="grid grid-cols-1 gap-3">
+                    <div style={{
+                        fontFamily: 'var(--font-code)',
+                        fontSize: '0.65rem',
+                        color: 'var(--emerald)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.12em',
+                        marginBottom: '10px',
+                        paddingBottom: '6px',
+                        borderBottom: '1px solid var(--border-subtle)',
+                    }}>Installed</div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {installedSkills.map(skill => (
-                            <div key={skill.id} className="flex justify-between items-center p-3 bg-slate-900 border border-emerald-900/50">
-                                <div>
-                                    <div className="text-emerald-400 font-bold text-sm">{skill.id}</div>
-                                    <div className="text-slate-400 text-xs">{skill.desc}</div>
-                                </div>
-                                <div className="text-slate-600 text-xs text-right">
-                                    v{skill.version}<br />
-                                    <span className="text-emerald-500/50">ACTIVE</span>
+                            <div key={skill.id} className="hover-lift" style={{
+                                padding: '10px 12px',
+                                background: 'var(--bg-input)',
+                                borderRadius: 'var(--radius-sm)',
+                                border: '1px solid var(--emerald-dim)',
+                                borderLeft: '3px solid var(--emerald)',
+                            }}>
+                                <div style={{
+                                    fontFamily: 'var(--font-code)',
+                                    fontSize: '0.72rem',
+                                    color: 'var(--emerald)',
+                                    fontWeight: 500,
+                                    marginBottom: '2px',
+                                }}>{skill.id}</div>
+                                <div style={{
+                                    fontFamily: 'var(--font-body)',
+                                    fontSize: '0.7rem',
+                                    color: 'var(--text-muted)',
+                                }}>
+                                    {skill.desc}
+                                    <span style={{
+                                        float: 'right',
+                                        fontFamily: 'var(--font-code)',
+                                        fontSize: '0.6rem',
+                                        color: 'var(--text-muted)',
+                                        opacity: 0.6,
+                                    }}>v{skill.version}</span>
                                 </div>
                             </div>
                         ))}
@@ -53,28 +97,61 @@ function SkillStore({ state }) {
 
                 {/* Quarantine Zone */}
                 <div>
-                    <h3 className="text-rose-500 font-bold mb-3 font-mono border-b border-slate-800 pb-1">
-                        &gt; QUARANTINE_ZONE
-                    </h3>
-                    <div className="grid grid-cols-1 gap-3">
+                    <div style={{
+                        fontFamily: 'var(--font-code)',
+                        fontSize: '0.65rem',
+                        color: 'var(--rose)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.12em',
+                        marginBottom: '10px',
+                        paddingBottom: '6px',
+                        borderBottom: '1px solid var(--border-subtle)',
+                    }}>Quarantine</div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {quarantinedSkills.map(skill => (
-                            <div key={skill.id} className="flex justify-between items-center p-3 bg-slate-900 border border-rose-900/30">
-                                <div>
-                                    <div className="text-rose-400 font-bold text-sm">{skill.id}</div>
-                                    <div className="text-slate-400 text-xs">{skill.desc}</div>
-                                </div>
-                                <div className="text-rose-500 text-xs text-right font-bold">
-                                    {skill.violations} VIOLATIONS<br />
-                                    <span className="text-rose-600/70">BLOCKED</span>
+                            <div key={skill.id} className="hover-lift" style={{
+                                padding: '10px 12px',
+                                background: 'var(--bg-input)',
+                                borderRadius: 'var(--radius-sm)',
+                                border: '1px solid var(--rose-dim)',
+                                borderLeft: '3px solid var(--rose)',
+                            }}>
+                                <div style={{
+                                    fontFamily: 'var(--font-code)',
+                                    fontSize: '0.72rem',
+                                    color: 'var(--rose)',
+                                    fontWeight: 500,
+                                    marginBottom: '2px',
+                                }}>{skill.id}</div>
+                                <div style={{
+                                    fontFamily: 'var(--font-body)',
+                                    fontSize: '0.7rem',
+                                    color: 'var(--text-muted)',
+                                }}>
+                                    {skill.desc}
+                                    <span style={{
+                                        float: 'right',
+                                        fontFamily: 'var(--font-code)',
+                                        fontSize: '0.6rem',
+                                        color: 'var(--rose)',
+                                        fontWeight: 700,
+                                    }}>{skill.violations} AST</span>
                                 </div>
                             </div>
                         ))}
                         {quarantinedSkills.length === 0 && (
-                            <div className="text-slate-500 text-xs italic">Quarantine empty.</div>
+                            <div style={{
+                                padding: '12px',
+                                textAlign: 'center',
+                                color: 'var(--text-muted)',
+                                fontFamily: 'var(--font-display)',
+                                fontStyle: 'italic',
+                                fontSize: '0.85rem',
+                            }}>Zone clear.</div>
                         )}
                     </div>
                 </div>
-
             </div>
         </div>
     );

@@ -12,6 +12,13 @@ function App() {
   });
 
   const [commandText, setCommandText] = useState("");
+  const [time, setTime] = useState(new Date());
+
+  // Clock
+  useEffect(() => {
+    const t = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Poll backend state
   useEffect(() => {
@@ -23,12 +30,9 @@ function App() {
           setState(data);
         }
       } catch (error) {
-        console.error("Failed to fetch state:", error);
         setState(s => ({ ...s, status: "connection lost" }));
       }
     };
-
-    // Initial fetch
     fetchState();
     const interval = setInterval(fetchState, 1000);
     return () => clearInterval(interval);
@@ -59,7 +63,6 @@ function App() {
   };
 
   const handleDismissProposal = () => {
-    // Optimistically clear it locally
     setState(s => ({ ...s, pending_proposal: null }));
   };
 
@@ -70,8 +73,28 @@ function App() {
     setCommandText("");
   };
 
+  const statusColor = {
+    'listening': 'active',
+    'thinking': 'active',
+    'auditing': 'active',
+    'error': 'error',
+    'connection lost': 'offline',
+  }[state.status] || 'active';
+
+  const formatTime = (d) => d.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
   return (
-    <div className="flex h-screen w-screen bg-slate-950 text-slate-200 font-mono p-4 gap-4 box-border relative">
+    <div className="noise-overlay" style={{
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100vh',
+      width: '100vw',
+      background: 'var(--bg-void)',
+      padding: '16px',
+      gap: '12px',
+      boxSizing: 'border-box',
+      overflow: 'hidden',
+    }}>
 
       {/* Approval Modal Overlay */}
       {state.status === "awaiting_approval" && (
@@ -91,109 +114,344 @@ function App() {
         />
       )}
 
-      {/* Left Column: System & Local Moltbook */}
-      <div className="flex flex-col w-1/3 gap-4">
+      {/* ═══════════════════════════════════════════
+          TOP BAR — Identity + Status + Clock
+          ═══════════════════════════════════════════ */}
+      <header className="animate-fade-in" style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '12px 20px',
+        background: 'linear-gradient(135deg, var(--bg-surface), var(--bg-elevated))',
+        borderRadius: 'var(--radius-lg)',
+        border: '1px solid var(--border-subtle)',
+      }}>
+        {/* Left: Brand */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{
+            width: '36px', height: '36px',
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, var(--amber), #e8a020)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: '16px', fontWeight: 700, color: 'var(--bg-void)',
+            fontFamily: 'var(--font-display)',
+          }}>P</div>
+          <div>
+            <div style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.35rem',
+              fontWeight: 300,
+              color: 'var(--text-accent)',
+              letterSpacing: '0.04em',
+              lineHeight: 1,
+            }}>PyXA</div>
+            <div style={{
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              letterSpacing: '0.15em',
+              textTransform: 'uppercase',
+              marginTop: '2px',
+            }}>Nerve Center v1.0</div>
+          </div>
+        </div>
 
-        {/* System Metrics */}
-        <div className="flex-none border-2 border-slate-700 bg-slate-900 p-4 relative">
+        {/* Center: Status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span className={`status-dot ${statusColor}`} />
+          <span style={{
+            fontFamily: 'var(--font-code)',
+            fontSize: '0.75rem',
+            color: 'var(--text-secondary)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.1em',
+          }}>{state.status}</span>
+        </div>
 
-          {/* Controls overlay */}
-          <div className="absolute top-4 right-4 flex gap-2">
-            <button
-              onClick={() => sendAction('/agent/start')}
-              className="px-2 py-1 text-xs border border-emerald-500 text-emerald-500 hover:bg-emerald-950 transition-colors"
-              title="Start/Resume Agent">
-              START
+        {/* Right: Controls + Clock */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            onClick={() => sendAction('/agent/start')}
+            style={{
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.7rem',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--emerald)',
+              color: 'var(--emerald)',
+              background: 'var(--emerald-dim)',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              letterSpacing: '0.05em',
+            }}
+            onMouseEnter={e => e.target.style.background = 'rgba(74, 222, 128, 0.25)'}
+            onMouseLeave={e => e.target.style.background = 'var(--emerald-dim)'}
+          >START</button>
+          <button
+            onClick={() => sendAction('/agent/stop')}
+            style={{
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.7rem',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              background: 'var(--rose-dim)',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              letterSpacing: '0.05em',
+            }}
+            onMouseEnter={e => e.target.style.background = 'rgba(251, 113, 133, 0.25)'}
+            onMouseLeave={e => e.target.style.background = 'var(--rose-dim)'}
+          >STOP</button>
+          <div style={{
+            fontFamily: 'var(--font-code)',
+            fontSize: '0.8rem',
+            color: 'var(--text-muted)',
+            marginLeft: '8px',
+            minWidth: '68px',
+            textAlign: 'right',
+          }}>{formatTime(time)}</div>
+        </div>
+      </header>
+
+      {/* ═══════════════════════════════════════════
+          MAIN BODY — Three-Column Layout
+          ═══════════════════════════════════════════ */}
+      <div style={{
+        flex: 1,
+        display: 'flex',
+        gap: '12px',
+        minHeight: 0,
+      }}>
+
+        {/* ───── LEFT COLUMN: Metrics + Moltbook ───── */}
+        <div className="animate-fade-in delay-1" style={{
+          width: '320px',
+          flexShrink: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        }}>
+
+          {/* System Metrics Card */}
+          <div className="glass-card" style={{ padding: '20px', flexShrink: 0 }}>
+            <div className="heading-display" style={{ fontSize: '1.2rem', marginBottom: '18px' }}>
+              System Vitals
+            </div>
+
+            {/* CPU */}
+            <div style={{ marginBottom: '14px' }}>
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', marginBottom: '6px',
+                fontFamily: 'var(--font-code)', fontSize: '0.7rem',
+              }}>
+                <span style={{ color: 'var(--text-secondary)' }}>CPU</span>
+                <span style={{ color: 'var(--emerald)' }}>{state.cpu_ram_usage.cpu}%</span>
+              </div>
+              <div className="progress-track">
+                <div className="progress-fill" style={{
+                  width: `${state.cpu_ram_usage.cpu}%`,
+                  background: 'linear-gradient(90deg, var(--emerald), #22c55e)',
+                }} />
+              </div>
+            </div>
+
+            {/* RAM */}
+            <div style={{ marginBottom: '14px' }}>
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', marginBottom: '6px',
+                fontFamily: 'var(--font-code)', fontSize: '0.7rem',
+              }}>
+                <span style={{ color: 'var(--text-secondary)' }}>RAM</span>
+                <span style={{ color: 'var(--amber)' }}>{state.cpu_ram_usage.ram}%</span>
+              </div>
+              <div className="progress-track">
+                <div className="progress-fill" style={{
+                  width: `${state.cpu_ram_usage.ram}%`,
+                  background: 'linear-gradient(90deg, var(--amber), #f59e0b)',
+                }} />
+              </div>
+            </div>
+
+            {/* Neural Activity */}
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '8px',
+              paddingTop: '10px',
+              borderTop: '1px solid var(--border-subtle)',
+            }}>
+              <div className="animate-breathe" style={{
+                width: '6px', height: '6px',
+                borderRadius: '50%',
+                background: 'var(--amber)',
+              }} />
+              <span style={{
+                fontFamily: 'var(--font-code)',
+                fontSize: '0.65rem',
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.1em',
+              }}>Neural Activity: Active</span>
+            </div>
+          </div>
+
+          {/* Local Moltbook Feed */}
+          <div className="glass-card" style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '20px',
+            minHeight: 0,
+          }}>
+            <div className="heading-display" style={{
+              fontSize: '1.2rem',
+              marginBottom: '14px',
+              paddingBottom: '12px',
+              borderBottom: '1px solid var(--border-subtle)',
+            }}>
+              Event Chronicle
+            </div>
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}>
+              {state.moltbook_feed.map((entry, idx) => (
+                <div key={idx} className="hover-lift" style={{
+                  padding: '10px 12px',
+                  background: 'var(--bg-input)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  fontFamily: 'var(--font-code)',
+                  fontSize: '0.72rem',
+                  color: entry.includes('[ERROR]') ? 'var(--rose)' :
+                    entry.includes('[ACHIEVEMENT]') ? 'var(--emerald)' :
+                      entry.includes('[SCOUT]') ? 'var(--cyan)' :
+                        'var(--text-secondary)',
+                  lineHeight: '1.5',
+                }}>
+                  {entry}
+                </div>
+              ))}
+              {state.moltbook_feed.length === 0 && (
+                <div style={{
+                  padding: '20px',
+                  textAlign: 'center',
+                  color: 'var(--text-muted)',
+                  fontFamily: 'var(--font-display)',
+                  fontStyle: 'italic',
+                  fontSize: '0.9rem',
+                }}>No events recorded yet.</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ───── CENTER COLUMN: Active Thoughts ───── */}
+        <div className="glass-card animate-fade-in delay-2" style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          minWidth: 0,
+          padding: 0,
+          overflow: 'hidden',
+        }}>
+          {/* Header with accent bar */}
+          <div className="accent-bar" style={{
+            padding: '16px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}>
+            <div className="heading-display" style={{ fontSize: '1.2rem' }}>
+              Active Cognition
+            </div>
+            <div style={{
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.1em',
+            }}>
+              stream://neural.out
+            </div>
+          </div>
+
+          {/* Terminal Body */}
+          <div style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '20px',
+            background: 'var(--bg-void)',
+            margin: '0 1px',
+            fontFamily: 'var(--font-code)',
+            fontSize: '0.8rem',
+            lineHeight: '1.8',
+            color: 'var(--text-secondary)',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+          }}>
+            <span style={{ color: 'var(--text-muted)', userSelect: 'none' }}>{'> '}</span>
+            {state.current_thought}
+          </div>
+
+          {/* Command Input */}
+          <form onSubmit={handleCommandSubmit} style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '12px 16px',
+            borderTop: '1px solid var(--border-subtle)',
+            background: 'var(--bg-surface)',
+          }}>
+            <span style={{
+              color: 'var(--text-accent-dim)',
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.85rem',
+              userSelect: 'none',
+            }}>❯</span>
+            <input
+              type="text"
+              value={commandText}
+              onChange={e => setCommandText(e.target.value)}
+              placeholder="speak to the agent..."
+              className="cmd-input"
+              style={{ flex: 1, border: 'none', background: 'transparent', padding: '6px 0' }}
+              autoComplete="off"
+              spellCheck="false"
+            />
+            <button type="submit" style={{
+              fontFamily: 'var(--font-code)',
+              fontSize: '0.7rem',
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-default)',
+              color: 'var(--text-accent-dim)',
+              background: 'transparent',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
+            }}
+              onMouseEnter={e => { e.target.style.borderColor = 'var(--amber)'; e.target.style.color = 'var(--amber)'; }}
+              onMouseLeave={e => { e.target.style.borderColor = 'var(--border-default)'; e.target.style.color = 'var(--text-accent-dim)'; }}
+            >
+              Execute
             </button>
-            <button
-              onClick={() => sendAction('/agent/stop')}
-              className="px-2 py-1 text-xs border border-rose-500 text-rose-500 hover:bg-rose-950 transition-colors"
-              title="Stop/Pause Agent">
-              STOP
-            </button>
-          </div>
-
-          <h2 className="text-xl font-bold border-b-2 border-slate-700 pb-2 mb-4 text-emerald-400">
-            [ SYSTEM METRICS ]
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between mb-1 text-sm">
-                <span>CPU Usage</span>
-                <span className="text-emerald-400">{state.cpu_ram_usage.cpu}%</span>
-              </div>
-              <div className="w-full bg-slate-800 h-2 border border-slate-700">
-                <div className="bg-emerald-400 h-full transition-all duration-1000" style={{ width: `${state.cpu_ram_usage.cpu}%` }}></div>
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between mb-1 text-sm">
-                <span>RAM Usage</span>
-                <span className="text-amber-400">{state.cpu_ram_usage.ram}%</span>
-              </div>
-              <div className="w-full bg-slate-800 h-2 border border-slate-700">
-                <div className="bg-amber-400 h-full transition-all duration-1000" style={{ width: `${state.cpu_ram_usage.ram}%` }}></div>
-              </div>
-            </div>
-            <div className="pt-2 text-xs text-slate-500 uppercase">
-              STATUS: {state.status}
-            </div>
-          </div>
+          </form>
         </div>
 
-        {/* Local Moltbook Feed */}
-        <div className="flex-1 flex flex-col border-2 border-slate-700 bg-slate-900 p-4 min-h-0">
-          <h2 className="text-xl font-bold border-b-2 border-slate-700 pb-2 mb-4 text-blue-400">
-            [ LOCAL MOLTBOOK ]
-          </h2>
-          <div className="flex-1 overflow-y-auto text-sm space-y-2 pr-2">
-            {state.moltbook_feed.map((entry, idx) => (
-              <div key={idx} className="p-2 border border-slate-700 bg-slate-800">
-                <span className="text-blue-300">{entry}</span>
-              </div>
-            ))}
-            {state.moltbook_feed.length === 0 && (
-              <div className="p-2 text-slate-500 italic">No entries yet.</div>
-            )}
-          </div>
+        {/* ───── RIGHT COLUMN: Skill Store ───── */}
+        <div className="animate-fade-in delay-3" style={{
+          width: '280px',
+          flexShrink: 0,
+        }}>
+          <SkillStore state={state} />
         </div>
       </div>
-
-      {/* Middle Column: ClawHub Skill Store */}
-      <div className="flex flex-col w-1/4 min-w-[250px] gap-4">
-        <SkillStore state={state} />
-      </div>
-
-      {/* Right Column: Active Thoughts */}
-      <div className="flex-1 flex flex-col border-2 border-slate-700 bg-slate-900 p-4 min-w-0 pb-0">
-        <h2 className="text-xl font-bold border-b-2 border-slate-700 pb-2 text-purple-400">
-          [ ACTIVE THOUGHTS ]
-        </h2>
-
-        {/* Terminal Area */}
-        <div className="flex-1 overflow-y-auto bg-slate-950 border-x border-slate-700 p-4 mt-4 mb-0 text-sm font-mono whitespace-pre-wrap text-slate-300">
-          {state.current_thought}
-        </div>
-
-        {/* Command Input Area */}
-        <form onSubmit={handleCommandSubmit} className="flex-none p-4 bg-slate-950 border-x border-b border-slate-700 flex gap-2 mb-4">
-          <span className="text-purple-400 self-center">{`>`}</span>
-          <input
-            type="text"
-            value={commandText}
-            onChange={e => setCommandText(e.target.value)}
-            placeholder="Enter command intent..."
-            className="flex-1 bg-transparent border-none outline-none text-slate-200 placeholder-slate-600 font-mono"
-            autoComplete="off"
-            spellCheck="false"
-          />
-          <button type="submit" className="text-slate-500 hover:text-purple-400 transition-colors uppercase text-sm font-bold">
-            [EXECUTE]
-          </button>
-        </form>
-      </div>
-
-    </div >
+    </div>
   );
 }
 
