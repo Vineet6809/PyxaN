@@ -26,6 +26,14 @@ import time
 
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# Prefer the project's .venv Python (has all uv-managed deps like fastmcp).
+_VENV_PYTHON = os.path.join(PROJECT_ROOT, ".venv", "Scripts", "python.exe")
+if not os.path.isfile(_VENV_PYTHON):
+    # Linux / macOS fallback
+    _VENV_PYTHON = os.path.join(PROJECT_ROOT, ".venv", "bin", "python")
+if not os.path.isfile(_VENV_PYTHON):
+    _VENV_PYTHON = sys.executable  # last resort
+
 # -------------------------------------------------------------------
 # Process definitions
 # -------------------------------------------------------------------
@@ -33,7 +41,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 PROCESSES: list[dict] = [
     {
         "name": "FastAPI Server",
-        "cmd": [sys.executable, "-m",
+        "cmd": [_VENV_PYTHON, "-m",
                 "uvicorn", "src.pyxa.server.api:app",
                 "--host", "127.0.0.1", "--port", "8000", "--reload"],
         "cwd": PROJECT_ROOT,

@@ -2,14 +2,14 @@
 PyXA Server — FastAPI backend + FastMCP A2A mesh.
 
 The FastAPI application serves the REST API (``/status``, ``/command``).
-A FastMCP server runs alongside it on a background thread, exposing
-PyXA's local OS capabilities to other agents in the Antigravity ecosystem.
+FastMCP is mounted as a sub-application at ``/mcp``, exposing PyXA's
+local OS capabilities to other agents in the Antigravity ecosystem —
+all on a single port (8000).
 """
 
 from __future__ import annotations
 
 import logging
-import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -18,7 +18,7 @@ from pydantic import BaseModel
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------
-# FastMCP integration (runs on a background thread)
+# FastMCP integration (mounted as sub-app, NOT a separate server)
 # ----------------------------------------------------------------------
 
 _mcp_server = None
@@ -65,25 +65,18 @@ def _create_mcp_server():
     return mcp
 
 
-def _start_mcp_background():
-    """Launch the FastMCP server on a daemon thread."""
+def _mount_mcp(application: FastAPI) -> None:
+    """Mount FastMCP as a sub-application on /mcp."""
     global _mcp_server
-
     try:
         _mcp_server = _create_mcp_server()
+        mcp_app = _mcp_server.http_app(transport="streamable-http", path="/mcp")
+        application.mount("/mcp", mcp_app)
+        logger.info("FastMCP mounted at /mcp")
     except ImportError:
-        logger.warning("fastmcp not installed — MCP server disabled.")
-        return
-
-    def _run():
-        try:
-            _mcp_server.run(transport="sse")
-        except Exception:
-            logger.exception("FastMCP server failed")
-
-    thread = threading.Thread(target=_run, daemon=True, name="pyxa-mcp")
-    thread.start()
-    logger.info("FastMCP server started on background thread.")
+        logger.warning("fastmcp not installed — MCP tools disabled.")
+    except Exception:
+        logger.exception("Failed to mount FastMCP — continuing without it.")
 
 
 # ----------------------------------------------------------------------
@@ -92,14 +85,16 @@ def _start_mcp_background():
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Application lifecycle — starts MCP on boot."""
-    _start_mcp_background()
+    """Application lifecycle."""
     logger.info("PyXA Server starting…")
     yield
     logger.info("PyXA Server shutting down…")
 
 
 app = FastAPI(title="PyXA Server", version="1.0.0", lifespan=lifespan)
+
+# Mount MCP as a sub-application (shares port 8000 with FastAPI).
+_mount_mcp(app)
 
 
 class CommandRequest(BaseModel):
